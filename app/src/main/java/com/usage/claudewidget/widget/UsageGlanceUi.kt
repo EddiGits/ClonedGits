@@ -42,6 +42,7 @@ import com.usage.claudewidget.R
 import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.ui.MainActivity
 import com.usage.claudewidget.ui.SessionsActivity
+import com.usage.claudewidget.ui.UpdateActivity
 
 /** Immutable view state handed to the composable; assembled from Storage on each render. */
 data class WidgetState(
@@ -68,6 +69,8 @@ data class WidgetState(
     /** Like [ServiceRows.oldAsOf], for Claude's rows. */
     val claudeOldAsOf: String? = null,
     val bottomBar: Boolean = true,
+    /** A newer version of the app that is ready to install. */
+    val update: String? = null,
 )
 
 /** One channel button. An [image] or [emoji] takes the place of the name. */
@@ -200,6 +203,7 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
             Spacer(GlanceModifier.height(8.dp))
             BottomBar()
         }
+        if (s.update != null) UpdateButton(s.update)
         Spacer(GlanceModifier.height(4.dp))
         Strip(s.updated, openApp)
     }
@@ -399,6 +403,25 @@ private fun BottomBar() {
                 )
             }
             BarButton(shortcut.iconRes, shortcut.contentDescription, shortcut.tint, action)
+        }
+    }
+}
+
+/** Only there while a newer version waits, and filled so that it can't be missed. */
+@Composable
+private fun UpdateButton(version: String) {
+    val open = Intent(LocalContext.current, UpdateActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp)) {
+        Box(
+            modifier = GlanceModifier.fillMaxWidth().height(34.dp).background(accent).cornerRadius(17.dp)
+                .clickable(actionStartActivity(open)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "Update to $version",
+                style = TextStyle(color = ColorProvider(R.color.on_accent), fontWeight = FontWeight.Bold, fontSize = 14.sp),
+                maxLines = 1,
+            )
         }
     }
 }

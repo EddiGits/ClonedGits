@@ -171,7 +171,7 @@ fun ServiceCard(service: UsageService, version: Int, onChanged: () -> Unit) {
             }
             if (connected) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(enabled = !busy, onClick = { check() }) { Text("Update now") }
+                    TextButton(enabled = !busy, onClick = { check() }) { Text("Refresh figures") }
                     TextButton(enabled = !busy, onClick = {
                         service.disconnect(context)
                         problem = null

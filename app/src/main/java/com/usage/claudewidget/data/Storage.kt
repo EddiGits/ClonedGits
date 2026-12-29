@@ -133,6 +133,15 @@ class Storage private constructor(
         get() = snapshot.getLong("sessions_looked", 0L)
         set(v) = snapshot.edit().putLong("sessions_looked", v).apply()
 
+    /** Newest version seen on GitHub, as Release writes it. */
+    var newestRelease: String?
+        get() = snapshot.getString("newest_release", null)
+        set(v) = snapshot.edit().putString("newest_release", v).apply()
+
+    var updateCheckedAt: Long
+        get() = snapshot.getLong("update_checked", 0L)
+        set(v) = snapshot.edit().putLong("update_checked", v).apply()
+
     /** When a service was last asked, whether or not it answered. */
     fun serviceTriedAt(id: String): Long = snapshot.getLong("svc_${id}_tried", 0L)
 

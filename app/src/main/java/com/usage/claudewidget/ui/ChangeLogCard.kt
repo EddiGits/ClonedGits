@@ -21,12 +21,13 @@ private val CHANGES = listOf(
     "1.5" to listOf(
         "Three modes: usage, time left, or both",
         "One Claude row, with an arrow for All models and Fable",
-        "Pop-up with your Claude Code sessions in groups",
+        "Pop-up with your Claude Code sessions in groups, and a search over sessions and channels",
         "Channels in one row, with icons, own names and a plus",
         "Manus and ElevenLabs as percent used or number left",
         "ElevenLabs counts 2 million a month; all credits are in the app",
         "API credits of Claude and ChatGPT",
         "Choose and rename what the widget shows",
+        "Update button in the app, and on the widget when a new version is out",
         "Slim last line with the last check, sessions and settings",
     ),
     "1.4" to listOf(

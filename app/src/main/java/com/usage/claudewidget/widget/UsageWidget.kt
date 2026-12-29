@@ -16,6 +16,7 @@ import com.usage.claudewidget.data.ChannelImages
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.data.UsageSnapshot
 import com.usage.claudewidget.services.Services
+import com.usage.claudewidget.update.Updates
 import java.text.DateFormat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -84,6 +85,7 @@ class UsageWidget : GlanceAppWidget() {
             updated = updatedAt?.let { clock(it, now) },
             claudeOldAsOf = s.fetchedAt.takeIf { it > 0L && TimeFmt.isStale(it, now) }?.let { clock(it, now) },
             bottomBar = s.bottomBar,
+            update = Updates.waiting(context)?.version,
             channels = chips(context, s),
             claudeExpanded = s.claudeExpanded,
             services = services,

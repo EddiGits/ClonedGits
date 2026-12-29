@@ -42,6 +42,14 @@ class SessionBookTest {
         assertEquals(book, book.addGroup("Work").addGroup(" "))
     }
 
+    @Test fun searchLooksInNamesAndGroups() {
+        val b = SessionBook(listOf(SessionGroup("Android", listOf(ChannelLink("Bible app", "u1"), ChannelLink("Battery App", "u2"))), SessionGroup("Work", listOf(ChannelLink("App server", "u3")))))
+        fun found(q: String) = b.search(q).map { it.second.url }
+        assertEquals(listOf("u1", "u2", "u3"), found("APP"))
+        assertEquals(listOf("u2"), found("android  batt"))
+        assertEquals(emptyList<String>(), found("nothing"))
+    }
+
     @Test fun survivesStorage() {
         val b = book.remove(s("A").url).toggle("Home").rename(s("B").url, "\uD83D\uDE80 \"B\"")
         assertEquals(b, SessionBook.fromJson(b.toJson()))

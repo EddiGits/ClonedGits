@@ -83,6 +83,7 @@ private fun SetupScreen(addChannels: Boolean) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("AI Usage", style = MaterialTheme.typography.headlineSmall)
+        UpdateCard()
         if (addChannels) ChannelsCard(signedIn = storage.isLoggedIn, lookNow = true)
         Text("Claude", style = MaterialTheme.typography.titleMedium)
         Text(status, style = MaterialTheme.typography.bodyMedium)

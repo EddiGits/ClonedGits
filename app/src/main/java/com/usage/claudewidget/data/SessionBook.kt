@@ -17,6 +17,11 @@ data class SessionBook(
 ) {
     val all: List<ChannelLink> get() = groups.flatMap { it.sessions }
 
+    /** Sessions whose name or group has every word of [query], with their group. */
+    fun search(query: String): List<Pair<SessionGroup, ChannelLink>> = groups.flatMap { g ->
+        g.sessions.filter { matches("${it.name} ${g.name}", query) }.map { g to it }
+    }
+
     /** Adds sessions found on claude.ai that aren't in the list and weren't removed from it. */
     fun withFound(found: List<ChannelLink>): SessionBook {
         val known = all.map { it.url }.toSet() + removed
@@ -96,6 +101,10 @@ data class SessionBook(
     companion object {
         const val UNSORTED = "Not in a group"
         private val ADDRESS = Regex("""https://claude\.ai/[A-Za-z0-9/_-]+""")
+
+        /** Whether [text] has every word of [query], in any order and case. */
+        fun matches(text: String, query: String): Boolean =
+            query.split(Regex("""\s+""")).all { text.contains(it, ignoreCase = true) }
 
         fun fromJson(raw: String?): SessionBook = try {
             val o = JSONObject(raw!!)

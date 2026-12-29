@@ -141,6 +141,8 @@ class WidgetPreviewTest {
             "Claude API monthly", "$152 left", "ChatGPT API monthly", "13%",
         )
     }
+    @Test fun drawUpdateButton() =
+        draw("update", channels.copy(claudeExpanded = false, update = "1.6"), 300, 480, "Update to 1.6", "Checked 6:06 PM")
     @Test fun drawTimeMode() = draw(
         "mode-time", full.copy(fiveHourPct = null, mode = DisplayMode.TIME, claudeName = "Mine"), 300, 480,
         "Mine weekly", "4d 6h left", "12d 3h left",

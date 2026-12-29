@@ -1,10 +1,20 @@
 package com.usage.claudewidget.widget
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import com.usage.claudewidget.work.RefreshScheduler
+
+/** After an update of the app: draw the widget with the new version and fetch fresh figures. */
+class UpdatedReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        RefreshScheduler.ensurePeriodic(context)
+        RefreshScheduler.refreshNow(context)
+    }
+}
 
 class UsageWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = UsageWidget()

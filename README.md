@@ -93,9 +93,13 @@ Tick the channels you want. **Edit** gives one its own name, which can be a sing
 
 ## 🗂 Claude Code sessions
 
-The menu button opens a pop-up over the home screen with your Claude Code sessions in groups of your own. Tap one to open it. **Edit** moves, renames and orders sessions and groups. It is only a list of bookmarks: deleting one there never touches the session in Claude.
+The menu button opens a pop-up over the home screen with your Claude Code sessions in groups of your own. Tap one to open it. The search at the top looks through sessions and channels. **Edit** moves, renames and orders sessions and groups. It is only a list of bookmarks: deleting one there never touches the session in Claude.
 
 **Find new** reads session names and links from `claude.ai/code` in the app's signed-in WebView, which is undocumented and may stop working. You can always paste them, one to a line, as `Name | https://claude.ai/code/session_…` (or another claude.ai page), with a line like `# Work` to start a group. The list is stored encrypted on the phone only.
+
+## ⬆️ Updates
+
+The app looks at the branch names of this repository every six hours at most. Each version is on a branch `apk-ai-usage-<version>` as `release/AI-Usage-<version>.apk`, so publishing one needs nothing else. When a newer one is there, the widget shows an **Update** button, and the app has one too. A tap downloads it, checks that it is a newer version of this app with the same signature, and installs it. Android asks once to allow installs from AI Usage, and may ask to confirm the update.
 
 ## 🧩 Adding a service
 

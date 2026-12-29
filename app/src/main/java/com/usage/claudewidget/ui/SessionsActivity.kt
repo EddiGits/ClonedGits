@@ -94,6 +94,8 @@ private fun SessionsList(close: () -> Unit) {
     var opened by remember { mutableStateOf<String?>(null) }
     var looking by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var query by remember { mutableStateOf("") }
+    val channels = remember { ChannelLinks.offer(storage.channels, storage.knownChannels, storage.foundChannels) }
 
     fun change(new: SessionBook, undoable: String? = null) {
         before = if (undoable != null) book else null
@@ -144,7 +146,29 @@ private fun SessionsList(close: () -> Unit) {
             }
         }
 
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Search sessions and channels") },
+            singleLine = true,
+            trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("✕") } },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (query.isNotBlank()) {
+            val sessions = book.search(query.trim())
+            val rooms = channels.filter { SessionBook.matches(it.name, query.trim()) }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                if (sessions.isEmpty() && rooms.isEmpty()) item {
+                    Text("Nothing with that name.", modifier = Modifier.padding(vertical = 16.dp))
+                }
+                items(sessions, key = { it.second.url }) { (group, session) ->
+                    FoundRow(session.name, group.name) { open(context, session.url); close() }
+                }
+                items(rooms, key = { it.url }) { channel ->
+                    FoundRow(channel.name, "Channel") { open(context, channel.url); close() }
+                }
+            }
+        } else LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             if (book.groups.isEmpty()) item {
                 Text("No sessions yet.", modifier = Modifier.padding(vertical = 16.dp))
             }
@@ -168,6 +192,14 @@ private fun SessionsList(close: () -> Unit) {
             }
             if (editing) item(key = "add") { AddMore(book, ::change) }
         }
+    }
+}
+
+@Composable
+private fun FoundRow(name: String, where: String, onTap: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable { onTap() }.padding(horizontal = 8.dp, vertical = 10.dp)) {
+        Text(name)
+        Text(where, style = MaterialTheme.typography.bodySmall)
     }
 }
 
