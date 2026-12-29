@@ -7,6 +7,7 @@ import com.usage.claudewidget.data.FetchResult
 import com.usage.claudewidget.data.UsageRepository
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.update.Updates
+import com.usage.claudewidget.widget.BatteryService
 import com.usage.claudewidget.widget.UsageWidget
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -16,6 +17,8 @@ class RefreshWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        // In case Android ended it, or refused to start it earlier.
+        BatteryService.sync(applicationContext)
         // Claude and a new version of the app first; the others may take longer.
         val asked = inputData.getBoolean(ASKED, false) && runAttemptCount == 0
         val result = coroutineScope {

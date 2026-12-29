@@ -19,6 +19,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -38,6 +39,10 @@ import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.ui.ChannelRows
+import com.usage.claudewidget.ui.Step
+import com.usage.claudewidget.ui.UpdateRows
+import com.usage.claudewidget.update.Offer
+import com.usage.claudewidget.widget.Battery
 import com.usage.claudewidget.widget.ChannelChip
 import com.usage.claudewidget.widget.DisplayMode
 import com.usage.claudewidget.widget.ExtraMeter
@@ -203,7 +208,38 @@ class WidgetPreviewTest {
         assertNull(openedRow(withDetails.copy(opened = "manus")))
     }
     @Test fun drawUpdateButton() =
-        draw("update", channels.copy(update = "1.9"), 300, 480, "Update to 1.9", "Checked 6:06 PM")
+        draw("update", channels.copy(updates = listOf("AI Usage")), 300, 480, "Update AI Usage", "Checked 6:06 PM")
+    @Test fun drawUpdatesOfTwoApps() =
+        draw("update-two-apps", channels.copy(updates = listOf("Recipes", "Notes")), 300, 480, "Update Recipes and Notes")
+    @Test fun drawUpdatesOfManyApps() = draw(
+        "update-many-apps", channels.copy(updates = listOf("Recipes", "Notes", "Weather Station", "AI Usage")), 300, 480,
+        "Update 4 apps",
+    )
+    /** The pop-up behind that button, halfway through. */
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xxhdpi") fun drawUpdatePopUp() {
+        fun offer(name: String) = Offer("com.example.${name.lowercase()}", name, "1.2", "1.1", "")
+        val offers = listOf("Recipes", "Notes", "Weather", "Games").map(::offer)
+        val steps = mapOf(
+            offers[0].packageName to Step.Done, offers[1].packageName to Step.Busy("Downloading…", 40),
+            offers[2].packageName to Step.Failed("Download error 404"),
+        )
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity.setContent {
+            MaterialTheme {
+                Surface(Modifier.fillMaxSize()) { Column(Modifier.padding(20.dp)) { UpdateRows(offers, steps, free = false, onUpdate = {}) } }
+            }
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        val view = activity.findViewById<View>(android.R.id.content)
+        val bitmap = Bitmap.createBitmap(view.width, view.height / 2, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File("build/preview").apply { mkdirs() }.resolve("update-pop-up.png").outputStream()
+            .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    @Test fun drawBattery() =
+        draw("battery", channels.copy(battery = Battery(82, charging = false)), 300, 480, "Battery", "82%", "ElevenLabs monthly", "Home", "Search in Nova")
+    @Test fun drawBatteryLowAndCharging() =
+        draw("battery-low", channels.copy(battery = Battery(12, charging = true), updates = listOf("Recipes", "Notes")), 300, 480, "Charging", "12%")
     @Test fun drawTimeMode() = draw(
         "mode-time", full.copy(fiveHourPct = null, mode = DisplayMode.TIME, claudeName = "Mine"), 300, 480,
         "Mine weekly", "4d 6h left", "12d 3h left",
@@ -220,7 +256,7 @@ class WidgetPreviewTest {
         draw("channels", channels, 370, 480, "Claude weekly", "ElevenLabs monthly", "Home", "Budget")
     @Test fun drawChannelsSmall() = draw("channels-small", channels, 370, 220, "Claude weekly", "Home")
     @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude", "58%", "ElevenLabs monthly", "6:06 PM", REFRESH)
-    @Test fun drawNarrowest() = draw("narrowest", channels, 180, 360, "Claude", "6:06 PM", REFRESH, "Open AI Usage")
+    @Test fun drawNarrowest() = draw("narrowest", channels, 180, 360, "Claude", "6:06 PM", REFRESH, "Search in Nova", "Open AI Usage")
     @Test fun drawShort() = draw("short", full, 370, 200, "Claude 5-hour", "31%")
     @Test fun drawNotConnected() =
         draw("not-connected", notConnected, 370, 380, "Claude weekly", "Manus", "Tap to connect")

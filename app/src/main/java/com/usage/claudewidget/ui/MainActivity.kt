@@ -37,6 +37,7 @@ import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.data.UsageRepository
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.update.Push
+import com.usage.claudewidget.widget.BatteryService
 import com.usage.claudewidget.widget.UsageWidget
 import kotlinx.coroutines.launch
 
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Push.listen(this)
+        BatteryService.sync(this)
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {

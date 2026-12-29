@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.usage.claudewidget.update.Push
 import com.usage.claudewidget.update.Updates
+import com.usage.claudewidget.update.updateText
 import com.usage.claudewidget.widget.UsageWidget
 import kotlinx.coroutines.launch
 
@@ -29,7 +30,7 @@ import kotlinx.coroutines.launch
 fun UpdateCard() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var waiting by remember { mutableStateOf(Updates.waiting(context)) }
+    var waiting by remember { mutableStateOf(Updates.offers(context)) }
     var message by remember { mutableStateOf<String?>(null) }
 
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -41,27 +42,27 @@ fun UpdateCard() {
                 style = MaterialTheme.typography.bodySmall,
             )
             message?.let { Text(it) }
-            val new = waiting
-            if (new != null) {
+            if (waiting.isNotEmpty()) {
                 Button(
                     onClick = { context.startActivity(Intent(context, UpdateActivity::class.java)) },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Update the app to ${new.version}") }
+                ) { Text(updateText(waiting.map { it.name }, width = 280f)) }
             } else {
                 OutlinedButton(onClick = {
                     message = "Checking…"
                     scope.launch {
                         message = try {
-                            waiting = Updates.check(context)
+                            Updates.check(context)
+                            waiting = Updates.offers(context)
                             UsageWidget.updateAll(context)
-                            if (waiting == null) "You have the newest version." else null
+                            if (waiting.isEmpty()) "You have the newest versions." else null
                         } catch (e: kotlinx.coroutines.CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             "Couldn't check: ${e.message ?: e.javaClass.simpleName}"
                         }
                     }
-                }) { Text("Check for an app update") }
+                }) { Text("Check for app updates") }
             }
         }
     }

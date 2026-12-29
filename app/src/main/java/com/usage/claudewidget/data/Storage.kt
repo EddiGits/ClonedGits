@@ -101,6 +101,16 @@ class Storage private constructor(
         get() = snapshot.getBoolean("bottom_bar", true)
         set(v) = snapshot.edit().putBoolean("bottom_bar", v).apply()
 
+    /** The phone's battery on the widget, kept live. */
+    var batteryBar: Boolean
+        get() = snapshot.getBoolean("battery_bar", true)
+        set(v) = snapshot.edit().putBoolean("battery_bar", v).apply()
+
+    /** What the search button opens, as the launcher handed it out; null until the user picked it. */
+    var searchShortcut: String?
+        get() = snapshot.getString("search_shortcut", null)
+        set(v) = snapshot.edit().putString("search_shortcut", v).apply()
+
     /** The one service whose details the widget shows, with all others hidden; null shows them all. */
     var opened: String?
         get() = snapshot.getString("opened", null)
@@ -142,6 +152,11 @@ class Storage private constructor(
     var newestRelease: String?
         get() = snapshot.getString("newest_release", null)
         set(v) = snapshot.edit().putString("newest_release", v).apply()
+
+    /** The newest version of each other app, as AppRelease writes them, one to a line. */
+    var appReleases: String?
+        get() = snapshot.getString("app_releases", null)
+        set(v) = snapshot.edit().putString("app_releases", v).apply()
 
     var updateCheckedAt: Long
         get() = snapshot.getLong("update_checked", 0L)

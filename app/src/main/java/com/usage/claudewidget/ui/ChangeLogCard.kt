@@ -18,6 +18,11 @@ import androidx.compose.ui.unit.dp
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.10" to listOf(
+        "Updates of your other apps show on the widget by name; a tap opens them in a pop-up",
+        "Live battery bar, with a switch",
+        "Search button that opens Nova's search; pick it once from Nova's list",
+    ),
     "1.9" to listOf(
         "The Update button shows as soon as a new version is out; every refresh still looks too",
     ),

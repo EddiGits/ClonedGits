@@ -1,7 +1,9 @@
 package com.usage.claudewidget
 
+import com.usage.claudewidget.update.AppRelease
 import com.usage.claudewidget.update.Release
 import com.usage.claudewidget.update.Updates
+import com.usage.claudewidget.update.updateText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -44,6 +46,28 @@ class ReleaseTest {
         assertFalse(r.isNewerThan("1.5"))
         assertFalse(r.isNewerThan("1.5.0"))
         assertFalse(r.isNewerThan("1.10"))
+    }
+
+    @Test fun otherAppsAreReadFromTheSameList() {
+        val found = AppRelease.newest(
+            list(
+                "apk/com.example.notes/1.9-9", "apk/com.example.notes/1.10-10", "apk/com.example.recipes/2.0.1-7",
+                "apk-ai-usage-1.9", "main",
+                "apk/notes/1.0-1", "apk/com.example.notes/1.0", "apk/com.example.notes/../x-99", "x/apk/com.example.notes/3-99",
+            )
+        )
+        assertEquals(listOf("com.example.notes 1.10 10", "com.example.recipes 2.0.1 7"), found.map { "${it.packageName} ${it.version} ${it.code}" })
+        assertEquals("https://raw.githubusercontent.com/EddiGits/ClonedGits/$sha/release/app.apk", found[0].url)
+        assertEquals(found, AppRelease.fromText(found.joinToString("\n")))
+        assertEquals(emptyList<AppRelease>(), AppRelease.fromText(null))
+        assertEquals("1.9", Release.newest(list("apk-ai-usage-1.9", "apk/com.example.notes/9.9-99"))!!.version)
+    }
+
+    @Test fun theButtonNamesTheApps() {
+        assertEquals("Update Notes", updateText(listOf("Notes"), 100f))
+        assertEquals("Update Recipes and Notes", updateText(listOf("Recipes", "Notes"), 244f))
+        assertEquals("Update Recipes, Notes and AI Usage", updateText(listOf("Recipes", "Notes", "AI Usage"), 300f))
+        assertEquals("Update 3 apps", updateText(listOf("Recipes", "Notes", "AI Usage"), 244f))
     }
 
     @Test fun survivesStorage() {

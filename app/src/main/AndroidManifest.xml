@@ -6,9 +6,14 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- For the app's own update button. -->
+    <!-- For the update buttons: this app and the user's other ones. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <!-- For the live battery bar. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Firebase adds this one; the app shows no notifications. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
@@ -16,6 +21,13 @@
     <!-- Needed to resolve/launch the Claude app from the widget's usage bars. -->
     <queries>
         <package android:name="com.anthropic.claude" />
+        <!-- For its search, behind the widget's search button. -->
+        <package android:name="com.teslacoilsw.launcher" />
+        <!-- Which of the user's apps are on this phone, and in which version. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application
@@ -60,6 +72,23 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".ui.SearchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|uiMode"
+            android:theme="@style/Theme.ClaudeUsage.Popup" />
+
+        <service
+            android:name=".widget.BatteryService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the battery percentage on the home screen widget live" />
+        </service>
+
         <!-- A message that a new version of the app is out. -->
         <service
             android:name=".update.PushService"
@@ -74,6 +103,7 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
 

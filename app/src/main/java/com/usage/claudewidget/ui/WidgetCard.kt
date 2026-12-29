@@ -1,5 +1,6 @@
 package com.usage.claudewidget.ui
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.services.Services
+import com.usage.claudewidget.widget.BatteryService
 import com.usage.claudewidget.widget.DisplayMode
 import com.usage.claudewidget.widget.UsageWidget
 import kotlinx.coroutines.launch
@@ -127,6 +129,19 @@ fun WidgetCard(version: Int) {
                 bar = it
                 storage.bottomBar = it
                 changed()
+            }
+            var battery by remember { mutableStateOf(storage.batteryBar) }
+            SwitchRow("Live battery bar", battery) {
+                battery = it
+                storage.batteryBar = it
+                BatteryService.sync(context)
+                changed()
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Search button opens Nova's search", modifier = Modifier.weight(1f).padding(end = 12.dp))
+                TextButton(onClick = {
+                    context.startActivity(Intent(context, SearchActivity::class.java).setAction(SearchActivity.ACTION_CHOOSE))
+                }) { Text("Choose") }
             }
         }
     }

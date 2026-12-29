@@ -18,25 +18,25 @@ import java.io.IOException
 import kotlin.coroutines.resume
 
 /**
- * Downloads a release and hands it to Android to install over this app. Only a newer version of
- * this very app gets that far, and Android itself refuses one with another signature.
+ * Downloads a new version and hands it to Android to install over the app on this phone. Only a
+ * newer version of that very app gets that far, and Android itself refuses one with another signature.
  */
 object Installer {
     private const val DONE = "com.usage.claudewidget.INSTALL_RESULT"
 
-    suspend fun download(context: Context, release: Release, onProgress: (Int) -> Unit): File {
+    suspend fun download(context: Context, offer: Offer, onProgress: (Int) -> Unit): File {
         val file = File(context.cacheDir, "update.apk")
-        Http.download(release.url, file, onProgress)
-        withContext(Dispatchers.IO) { check(context, file) }
+        Http.download(offer.url, file, onProgress)
+        withContext(Dispatchers.IO) { check(context, file, offer.packageName) }
         return file
     }
 
-    private fun check(context: Context, file: File) {
+    private fun check(context: Context, file: File, packageName: String) {
         val pm = context.packageManager
         val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
         else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
         val new = pm.getPackageArchiveInfo(file.path, flags) ?: throw IOException("The download isn't an app")
-        val own = pm.getPackageInfo(context.packageName, flags)
+        val own = pm.getPackageInfo(packageName, flags)
         if (new.packageName != own.packageName) throw IOException("The download is another app")
         if (code(new) <= code(own)) throw IOException("The download isn't newer")
         val signer = signers(own)
@@ -55,12 +55,12 @@ object Installer {
     }
 
     /**
-     * Installs [file]. Android closes this app when it succeeds, so an answer means that it didn't:
-     * the reason, in words. [confirm] shows Android's own question where it wants one.
+     * Installs [file] over [packageName]. Null when it worked, otherwise the reason in words. Android
+     * closes this app when it updates itself. [confirm] shows Android's own question where it wants one.
      */
-    suspend fun install(context: Context, file: File, confirm: (Intent) -> Unit): String {
+    suspend fun install(context: Context, file: File, packageName: String, confirm: (Intent) -> Unit): String? {
         val installer = context.packageManager.packageInstaller
-        val id = withContext(Dispatchers.IO) { fill(context, installer, file) }
+        val id = withContext(Dispatchers.IO) { fill(installer, file, packageName) }
         return suspendCancellableCoroutine { cont ->
             val receiver = object : BroadcastReceiver() {
                 override fun onReceive(c: Context, intent: Intent) {
@@ -90,11 +90,11 @@ object Installer {
         }
     }
 
-    private fun fill(context: Context, installer: PackageInstaller, file: File): Int {
+    private fun fill(installer: PackageInstaller, file: File, packageName: String): Int {
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setAppPackageName(context.packageName)
+        params.setAppPackageName(packageName)
         params.setSize(file.length())
-        // An app may update itself without Android's question; where that isn't allowed, it still asks.
+        // Android skips its question for this app itself and for apps it installed before; else it asks.
         if (Build.VERSION.SDK_INT >= 31) {
             params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
@@ -108,8 +108,8 @@ object Installer {
         return id
     }
 
-    private fun reason(status: Int, detail: String?): String = when (status) {
-        PackageInstaller.STATUS_SUCCESS -> "Updated."
+    private fun reason(status: Int, detail: String?): String? = when (status) {
+        PackageInstaller.STATUS_SUCCESS -> null
         PackageInstaller.STATUS_FAILURE_ABORTED -> "The update was cancelled."
         PackageInstaller.STATUS_FAILURE_STORAGE -> "There isn't enough space on the phone."
         PackageInstaller.STATUS_FAILURE_BLOCKED -> "Your phone blocked the update."

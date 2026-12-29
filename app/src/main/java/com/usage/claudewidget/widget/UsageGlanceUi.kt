@@ -41,8 +41,10 @@ import android.net.Uri
 import com.usage.claudewidget.R
 import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.ui.MainActivity
+import com.usage.claudewidget.ui.SearchActivity
 import com.usage.claudewidget.ui.SessionsActivity
 import com.usage.claudewidget.ui.UpdateActivity
+import com.usage.claudewidget.update.updateText
 
 /** Immutable view state handed to the composable; assembled from Storage on each render. */
 data class WidgetState(
@@ -69,8 +71,10 @@ data class WidgetState(
     /** Like [ServiceRows.oldAsOf], for Claude's rows. */
     val claudeOldAsOf: String? = null,
     val bottomBar: Boolean = true,
-    /** A newer version of the app that is ready to install. */
-    val update: String? = null,
+    /** Null while its bar is switched off. */
+    val battery: Battery? = null,
+    /** The names of the apps that have a newer version ready to install. */
+    val updates: List<String> = emptyList(),
 )
 
 /** One channel button. An [image] or [emoji] takes the place of the name. */
@@ -187,6 +191,7 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
     Column(modifier = GlanceModifier.fillMaxSize()) {
         val rows = buildList {
             addAll(usageRows(s, width, openApp))
+            if (s.battery != null && !pinned) add { BatteryRow(s.battery) }
             if (s.channels.isNotEmpty() && !pinned) add { ChannelRow(s.channels, inner) }
         }
         if (scrolls) {
@@ -199,6 +204,7 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
                 rows.forEach { row -> row() }
             }
         }
+        if (s.battery != null && pinned) BatteryRow(s.battery)
         if (s.channels.isNotEmpty() && pinned) {
             Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp)) { ChannelRow(s.channels, inner) }
         }
@@ -206,7 +212,7 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
             Spacer(GlanceModifier.height(8.dp))
             BottomBar()
         }
-        if (s.update != null) UpdateButton(s.update)
+        if (s.updates.isNotEmpty()) UpdateButton(updateText(s.updates, inner.value - 24f))
         Spacer(GlanceModifier.height(4.dp))
         Strip(s.updated, openApp, roomy = width >= WIDE_MIN_WIDTH)
     }
@@ -407,6 +413,38 @@ private fun MessageRow(title: String, message: String) {
     }
 }
 
+/** In one line, so that it takes little of the widget: how full, and yellow or red when it gets low. */
+@Composable
+private fun BatteryRow(battery: Battery) {
+    Row(
+        modifier = GlanceModifier.fillMaxWidth().height(24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            if (battery.charging) "Charging" else "Battery",
+            style = TextStyle(color = quiet, fontSize = 14.sp),
+            maxLines = 1,
+        )
+        Box(modifier = GlanceModifier.defaultWeight().padding(horizontal = 10.dp)) {
+            PlainBar(
+                battery.pct,
+                ColorProvider(
+                    when (battery.level) {
+                        Battery.Level.FINE -> R.color.reset_soon
+                        Battery.Level.LOW -> R.color.bar_high
+                        Battery.Level.NEARLY_EMPTY -> R.color.bar_nearly_out
+                    }
+                ),
+            )
+        }
+        Text(
+            "${battery.pct}%",
+            style = TextStyle(color = strong, fontWeight = FontWeight.Bold, fontSize = 14.sp),
+            maxLines = 1,
+        )
+    }
+}
+
 /** The four shortcuts. */
 @Composable
 private fun BottomBar() {
@@ -428,9 +466,9 @@ private fun BottomBar() {
     }
 }
 
-/** Only there while a newer version waits, and filled so that it can't be missed. */
+/** Only there while a newer version of an app waits, and filled so that it can't be missed. */
 @Composable
-private fun UpdateButton(version: String) {
+private fun UpdateButton(text: String) {
     val open = Intent(LocalContext.current, UpdateActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp)) {
         Box(
@@ -439,7 +477,7 @@ private fun UpdateButton(version: String) {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                "Update to $version",
+                text,
                 style = TextStyle(color = ColorProvider(R.color.on_accent), fontWeight = FontWeight.Bold, fontSize = 14.sp),
                 maxLines = 1,
             )
@@ -447,7 +485,7 @@ private fun UpdateButton(version: String) {
     }
 }
 
-/** Slim last line, there with or without the rows above it: last check, sessions pop-up, settings. */
+/** Slim last line, there with or without the rows above it: last check, search, sessions pop-up, settings. */
 @Composable
 private fun Strip(updated: String?, openApp: Action, roomy: Boolean) {
     Row(
@@ -466,7 +504,9 @@ private fun Strip(updated: String?, openApp: Action, roomy: Boolean) {
                 size = 15.dp, width = if (roomy) 34.dp else 26.dp, centered = true,
             )
         }
-        val side = if (roomy) 44.dp else 36.dp
+        val side = if (roomy) 40.dp else 26.dp
+        val search = Intent(LocalContext.current, SearchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        StripIcon(R.drawable.ic_search, "Search in Nova", actionStartActivity(search), width = side)
         val sessions = Intent(LocalContext.current, SessionsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         StripIcon(R.drawable.ic_menu, "Claude Code sessions", actionStartActivity(sessions), width = side)
         StripIcon(R.drawable.ic_settings, "Open AI Usage", openApp, width = side)

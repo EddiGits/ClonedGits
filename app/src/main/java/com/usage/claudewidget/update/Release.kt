@@ -13,7 +13,7 @@ data class Release(val version: String, val commit: String) {
     override fun toString(): String = "$version $commit"
 
     companion object {
-        private const val REPO = "EddiGits/ClonedGits"
+        internal const val REPO = "EddiGits/ClonedGits"
 
         /**
          * What git itself asks for the branches of a public repository. GitHub's API would answer

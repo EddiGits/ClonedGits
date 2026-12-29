@@ -88,7 +88,9 @@ Tick the channels you want. Drag one by its handle to change the order, which th
 - **Show on the widget** in the app picks which services have rows, and **Rename** gives each its own name.
 - Claude has one weekly row. Its arrow opens separate rows for all models and Fable. ElevenLabs has an arrow for all its credits, when some were carried over. An open arrow shows only that service; closing it brings the others back. A 5-hour row appears only for plans that have that limit.
 - A bar keeps its service's color up to 75% used, then turns yellow, and red from 90%. A reset time turns green in its last day (its last hour for a limit of a few hours).
-- The four shortcut buttons can be turned off. The slim last line always shows the last check with a refresh button beside it, the sessions menu and the settings icon.
+- The four shortcut buttons can be turned off. The slim last line always shows the last check with a refresh button beside it, the search button, the sessions menu and the settings icon.
+- The battery bar is live: a small service redraws the widget when the percent or the charger changes, and rests while the screen is off. From Android 13 on it shows no notification; Android lists it among the active apps. It can be switched off in the app.
+- The search button opens Nova Launcher's search. Nova documents no address for it, so the first tap opens Nova's own list of shortcuts, and **App search** is picked there once.
 - Figures that are too old say when they are from, in amber.
 
 ## 🗂 Claude Code sessions
@@ -100,6 +102,8 @@ The menu button opens a pop-up over the home screen with your Claude Code sessio
 ## ⬆️ Updates
 
 Every refresh, about each 15 minutes or at a tap on a refresh button, looks at the branch names of this repository. Each version is on a branch `apk-ai-usage-<version>` as `release/AI-Usage-<version>.apk`, so publishing one needs nothing else. When a newer one is there, the widget shows an **Update** button, and the app has one too. A tap downloads it, checks that it is a newer version of this app with the same signature, and installs it. Android asks once to allow installs from AI Usage, and may ask to confirm the update.
+
+The same list covers the other apps of this repository's owner. A version of one is a branch `apk/<package>/<version name>-<version code>` with the file `release/app.apk`. The widget then names each app that is on the phone in an older version, and a tap opens a pop-up with an update button for each. An app needs nothing built in for that, and a new one needs no change here. Android asks to confirm the first update of each app.
 
 A build with a `google-services.json` in `app/` is also told at once, through Firebase Cloud Messaging: a message to the topic `update-com.usage.claudewidget` makes it look for the new version right away. The message's text is never read or shown. Without that file, which is gitignored, the app builds and works the same and only looks at each refresh. The part that listens, `com/eddigits/updatepush/UpdatePush.kt`, isn't tied to this app; its first lines say how to use it in another one.
 
