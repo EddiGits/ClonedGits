@@ -191,7 +191,7 @@ object ServiceParsers {
     private const val DAY_MS = 86_400_000L
 
     /** Length of the calendar month that ends at [end]. */
-    private fun monthBefore(end: Long): Long =
+    internal fun monthBefore(end: Long): Long =
         if (end <= 0L) 0L
         else end - Instant.ofEpochMilli(end).atZone(ZoneOffset.UTC).minusMonths(1).toInstant().toEpochMilli()
 

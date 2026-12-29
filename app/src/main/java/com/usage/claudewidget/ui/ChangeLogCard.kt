@@ -18,6 +18,11 @@ import androidx.compose.ui.unit.dp
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.6" to listOf(
+        "Claude API credit shows the plan's credit from the Console, not the bought balance",
+        "ChatGPT API credit counts from what was granted, as the first month can be smaller",
+        "Both say when there's no credit yet, and why",
+    ),
     "1.5" to listOf(
         "Three modes: usage, time left, or both",
         "One Claude row, with an arrow for All models and Fable",

@@ -74,7 +74,7 @@ ChatGPT publishes no counter for ordinary quick chat messages, so the widget can
 
 - Manus and ElevenLabs show the percent used, or the number left in short form (`16k`, `1.6M`); switch each in the app. Manus's percent is of its monthly credits, so add-on and free credits only show in the number.
 - ElevenLabs counts against 2 million credits a month (or the plan's own limit if that is smaller). Credits carried over from earlier months show in the app under **All credits**.
-- **Claude API credit** and **ChatGPT API credit** are the monthly API credits of a paid plan. Neither company offers a balance to an API key, so the app opens the billing page in its own signed-in WebView, every three hours at most, and reads the balance that page loads. This is undocumented. When it doesn't recognise a balance it says so and shows no figure.
+- **Claude API credit** and **ChatGPT API credit** are the monthly API credits of a paid plan. Neither company offers a balance to an API key, so the app opens the billing page in its own signed-in WebView, every three hours at most, and reads the credit that page shows. For Claude that is the plan's line under **Promotional credits**, never the bought balance above it; for ChatGPT it is the grant that runs for about a month, counted from the amount granted. The credit only shows in the organization it was linked to. This is undocumented. When there is no credit yet the row says so, and when the page isn't recognised the app names the fields it read, without values.
 
 ## 💬 Channel buttons
 

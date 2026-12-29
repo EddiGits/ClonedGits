@@ -141,8 +141,15 @@ class WidgetPreviewTest {
             "Claude API monthly", "$152 left", "ChatGPT API monthly", "13%",
         )
     }
+    @Test fun drawNoCreditYet() {
+        val word = rows("openai_api", null, ServiceMeter("ChatGPT API monthly", "No credit yet", null, null))
+        draw(
+            "no-credit-yet", full.copy(fiveHourPct = null, services = full.services + word, mode = DisplayMode.TIME), 300, 480,
+            "ChatGPT API monthly", "No credit yet",
+        )
+    }
     @Test fun drawUpdateButton() =
-        draw("update", channels.copy(claudeExpanded = false, update = "1.6"), 300, 480, "Update to 1.6", "Checked 6:06 PM")
+        draw("update", channels.copy(claudeExpanded = false, update = "1.7"), 300, 480, "Update to 1.7", "Checked 6:06 PM")
     @Test fun drawTimeMode() = draw(
         "mode-time", full.copy(fiveHourPct = null, mode = DisplayMode.TIME, claudeName = "Mine"), 300, 480,
         "Mine weekly", "4d 6h left", "12d 3h left",

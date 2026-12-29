@@ -520,7 +520,8 @@ private fun MeterRow(row: UsageRow, mode: DisplayMode, room: Float, longReset: B
             if (mode == DisplayMode.TIME) {
                 Text(
                     when {
-                        resets == null -> "No reset date"
+                        // A word in place of a figure, like "No credit yet", says more.
+                        resets == null -> if (row.barPct == null) row.value else "No reset date"
                         resets.text == "now" -> "Resets now"
                         else -> "${resets.left} left"
                     },
