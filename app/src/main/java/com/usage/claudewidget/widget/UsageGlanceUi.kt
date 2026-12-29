@@ -14,6 +14,7 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
@@ -32,13 +33,14 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
-import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.glance.LocalContext
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.view.View
+import android.widget.RemoteViews
 import com.usage.claudewidget.R
 import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.ui.MainActivity
@@ -76,6 +78,9 @@ data class WidgetState(
     val battery: Battery? = null,
     /** Null while its line is switched off. */
     val ring: RingVolume? = null,
+    /** Percents below which those two lines change color. */
+    val batteryLow: Int = Battery.DEFAULT_LOW,
+    val ringLow: Int = RingVolume.DEFAULT_LOW,
     /** The names of the apps that have a newer version ready to install. */
     val updates: List<String> = emptyList(),
 )
@@ -195,7 +200,7 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
     Column(modifier = GlanceModifier.fillMaxSize()) {
         val rows = buildList {
             addAll(usageRows(s, width, openApp))
-            if (phone && !pinned) add { PhoneLines(s.battery, s.ring, width >= WIDE_MIN_WIDTH) }
+            if (phone && !pinned) add { PhoneLines(s) }
             if (s.channels.isNotEmpty() && !pinned) add { ChannelRow(s.channels, inner) }
         }
         if (scrolls) {
@@ -208,7 +213,7 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
                 rows.forEach { row -> row() }
             }
         }
-        if (phone && pinned) PhoneLines(s.battery, s.ring, width >= WIDE_MIN_WIDTH)
+        if (phone && pinned) PhoneLines(s)
         if (s.channels.isNotEmpty() && pinned) {
             Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp)) { ChannelRow(s.channels, inner) }
         }
@@ -287,7 +292,7 @@ private fun claudeRows(s: WidgetState, width: Dp, openApp: Action, open: Boolean
     val claude = s.claudeName
     when {
         !s.showClaude -> if (s.services.isEmpty()) {
-            add(UsageRow("AI Usage", openApp, message = "Tap to choose what to show"))
+            add(UsageRow("Total Widget", openApp, message = "Tap to choose what to show"))
         }
         s.needsLogin -> add(UsageRow(claude, openApp, message = "Tap to sign in"))
         !s.hasData -> add(UsageRow(claude, actionRunCallback<RefreshAction>(), message = "Waiting for first update"))
@@ -417,44 +422,59 @@ private fun MessageRow(title: String, message: String) {
     }
 }
 
-/** The phone itself, in slim lines: the battery, and under it how loud it rings. */
+/** The phone itself: the battery, and under it how loud it rings, which a tap sets to 80%. */
 @Composable
-private fun PhoneLines(battery: Battery?, ring: RingVolume?, roomy: Boolean) {
+private fun PhoneLines(s: WidgetState) {
     Column(modifier = GlanceModifier.fillMaxWidth()) {
-        if (battery != null) {
-            val color = when (battery.level) {
-                Battery.Level.FINE -> R.color.reset_soon
-                Battery.Level.LOW -> R.color.bar_high
-                Battery.Level.NEARLY_EMPTY -> R.color.bar_nearly_out
-            }
-            PhoneLine(if (battery.charging) "Charging" else "Battery", battery.pct, "${battery.pct}%", ColorProvider(color), roomy)
+        if (s.battery != null) {
+            val low = s.battery.isLow(s.batteryLow)
+            PhoneBar(
+                if (low) R.id.pill_red else R.id.pill_green, s.battery.pct, "${s.battery.pct}%",
+                icon = if (s.battery.charging) "\u26A1" else "\uD83D\uDD0B",
+                description = if (s.battery.charging) "Battery, charging" else "Battery",
+            )
         }
-        if (ring != null) PhoneLine(if (roomy) "Ring volume" else "Ring", ring.pct, ring.text, quiet, roomy)
+        if (s.ring != null) {
+            val muted = s.ring.mode != RingVolume.Mode.RINGS
+            PhoneBar(
+                when (s.ring.warning(s.ringLow)) {
+                    RingVolume.Warning.VERY_LOW -> R.id.pill_red
+                    RingVolume.Warning.LOW -> R.id.pill_orange
+                    RingVolume.Warning.NONE -> R.id.pill_blue
+                },
+                // An empty bar would show no red, so a muted phone fills it.
+                if (muted) 100 else s.ring.pct, s.ring.text,
+                icon = when (s.ring.mode) {
+                    RingVolume.Mode.RINGS -> "\uD83D\uDD14"
+                    RingVolume.Mode.VIBRATES -> "\uD83D\uDCF3"
+                    RingVolume.Mode.SILENT -> "\uD83D\uDD15"
+                },
+                description = "Ring volume. Tap for ${RingVolume.TAP_PCT}%",
+                GlanceModifier.clickable(actionRunCallback<SetRingAction>()),
+            )
+        }
     }
 }
 
-/** Names and figures have a fixed width, so that the bars of both lines stand exactly above each other. */
+/** A thick bar with round ends, which Glance's own bar can't have. [barId] is the bar of the right color. */
 @Composable
-private fun PhoneLine(name: String, pct: Int, value: String, color: ColorProvider, roomy: Boolean) {
-    Row(
-        modifier = GlanceModifier.fillMaxWidth().height(22.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            name,
-            style = TextStyle(color = quiet, fontSize = if (roomy) 14.sp else 12.sp),
-            modifier = GlanceModifier.width(if (roomy) 84.dp else 54.dp),
-            maxLines = 1,
-        )
-        Box(modifier = GlanceModifier.defaultWeight()) { PlainBar(pct, color) }
-        Text(
-            value,
-            style = TextStyle(
-                color = strong, fontWeight = FontWeight.Bold, fontSize = if (roomy) 14.sp else 12.sp, textAlign = TextAlign.End,
-            ),
-            modifier = GlanceModifier.width(if (roomy) 60.dp else 50.dp),
-            maxLines = 1,
-        )
+private fun PhoneBar(
+    barId: Int,
+    pct: Int,
+    text: String,
+    icon: String,
+    description: String,
+    modifier: GlanceModifier = GlanceModifier,
+) {
+    val bar = RemoteViews(LocalContext.current.packageName, R.layout.phone_bar).apply {
+        setViewVisibility(barId, View.VISIBLE)
+        setProgressBar(barId, 100, pct, false)
+        setTextViewText(R.id.pill_text, text)
+        setTextViewText(R.id.pill_icon, icon)
+        setContentDescription(R.id.pill_icon, description)
+    }
+    Box(modifier = modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        AndroidRemoteViews(bar, GlanceModifier.fillMaxWidth().height(28.dp))
     }
 }
 
@@ -522,7 +542,7 @@ private fun Strip(updated: String?, openApp: Action, roomy: Boolean) {
         StripIcon(R.drawable.ic_search, "Search in Nova", actionStartActivity(search), width = side)
         val sessions = Intent(LocalContext.current, SessionsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         StripIcon(R.drawable.ic_menu, "Claude Code sessions", actionStartActivity(sessions), width = side)
-        StripIcon(R.drawable.ic_settings, "Open AI Usage", openApp, width = side)
+        StripIcon(R.drawable.ic_settings, "Open Total Widget", openApp, width = side)
     }
 }
 
@@ -570,7 +590,8 @@ private fun BarButton(iconRes: Int, contentDescription: String, tint: Boolean, o
 
 /**
  * Name on the left, quiet reset time and bold figure on the right, slim bar underneath. In the
- * time mode the time left is the figure and the bar; both modes together put the two bars close.
+ * time mode the time left is the figure, and the bar fills as the time runs out; both modes together
+ * put that bar close under the usage bar.
  */
 @Composable
 private fun MeterRow(row: UsageRow, mode: DisplayMode, room: Float, longReset: Boolean) {
@@ -642,15 +663,16 @@ private fun MeterRow(row: UsageRow, mode: DisplayMode, room: Float, longReset: B
         }
         val gap = if (row.opened == null) 8.dp else 4.dp
         val usage = row.barPct.takeIf { mode != DisplayMode.TIME }
-        val time = resets?.leftPct.takeIf { mode != DisplayMode.USAGE }
+        val time = resets?.gonePct.takeIf { mode != DisplayMode.USAGE }
         if (usage != null) {
             Spacer(GlanceModifier.height(gap))
             Bar(usage, row.color)
         }
         if (time != null) {
             Spacer(GlanceModifier.height(if (usage != null) 3.dp else gap))
-            // Beside the usage bar it has a color of its own, so the two can't be mixed up.
-            PlainBar(time, if (usage != null) ColorProvider(R.color.bar_time) else row.color)
+            // In the color of its service, like the usage bar above it, and red near the end.
+            val nearEnd = resets?.leftPct?.let(TimeFmt::isNearEnd) == true
+            PlainBar(time, if (nearEnd) ColorProvider(R.color.bar_nearly_out) else row.color)
         }
     }
 }

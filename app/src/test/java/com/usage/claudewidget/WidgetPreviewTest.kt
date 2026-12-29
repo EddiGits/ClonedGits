@@ -35,6 +35,7 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.provideContent
 import androidx.test.core.app.ApplicationProvider
+import com.usage.claudewidget.alert.EndsSoon
 import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.services.Services
@@ -209,11 +210,11 @@ class WidgetPreviewTest {
         assertNull(openedRow(withDetails.copy(opened = "manus")))
     }
     @Test fun drawUpdateButton() =
-        draw("update", channels.copy(updates = listOf("AI Usage")), 300, 480, "Update AI Usage", "Checked 6:06 PM")
+        draw("update", channels.copy(updates = listOf("Total Widget")), 300, 480, "Update Total Widget", "Checked 6:06 PM")
     @Test fun drawUpdatesOfTwoApps() =
         draw("update-two-apps", channels.copy(updates = listOf("Recipes", "Notes")), 300, 480, "Update Recipes and Notes")
     @Test fun drawUpdatesOfManyApps() = draw(
-        "update-many-apps", channels.copy(updates = listOf("Recipes", "Notes", "Weather Station", "AI Usage")), 300, 480,
+        "update-many-apps", channels.copy(updates = listOf("Recipes", "Notes", "Weather Station", "Total Widget")), 300, 480,
         "Update 4 apps",
     )
     /** The pop-up behind that button, halfway through. */
@@ -238,12 +239,16 @@ class WidgetPreviewTest {
             .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
     private val phone = channels.copy(battery = Battery(82, charging = false), ring = RingVolume(60, RingVolume.Mode.RINGS))
-    @Test fun drawBatteryNarrow() = draw("battery-narrow", phone, 180, 480, "Battery", "82%", "Ring", "60%")
-    @Test @Config(sdk = [34], qualifiers = "+night") fun drawBatteryNight() = draw("battery-night", phone, 340, 480, "Ring volume", "60%")
+    @Test fun drawChargingAndLowVolume() = draw(
+        "charging", channels.copy(battery = Battery(8, charging = true), ring = RingVolume(13, RingVolume.Mode.RINGS)), 300, 480,
+        "\u26A1", "8%", "13%",
+    )
+    @Test fun drawBatteryNarrow() = draw("battery-narrow", phone, 180, 480, "82%", "60%")
+    @Test @Config(sdk = [34], qualifiers = "+night") fun drawBatteryNight() = draw("battery-night", phone, 340, 480, "82%", "60%")
     @Test fun drawBattery() =
-        draw("battery", phone, 300, 480, "Battery", "82%", "Ring volume", "60%", "ElevenLabs monthly", "Home", "Search in Nova")
-    @Test fun drawBatteryLowAndCharging() =
-        draw("battery-low", channels.copy(battery = Battery(12, charging = true), ring = RingVolume(0, RingVolume.Mode.SILENT), updates = listOf("Recipes", "Notes")), 300, 480, "Charging", "12%", "Silent")
+        draw("battery", phone, 300, 480, "82%", "\uD83D\uDD0B", "60%", "\uD83D\uDD14", "ElevenLabs monthly", "Home", "Search in Nova")
+    @Test fun drawBatteryLowAndSilent() =
+        draw("battery-low", channels.copy(battery = Battery(8, charging = false), ring = RingVolume(0, RingVolume.Mode.SILENT), updates = listOf("Recipes", "Notes")), 300, 480, "8%", "Silent")
     @Test fun drawTimeMode() = draw(
         "mode-time", full.copy(fiveHourPct = null, mode = DisplayMode.TIME, claudeName = "Mine"), 300, 480,
         "Mine weekly", "4d 6h left", "12d 3h left",
@@ -252,6 +257,29 @@ class WidgetPreviewTest {
         "mode-both", full.copy(fiveHourPct = null, mode = DisplayMode.BOTH), 300, 480,
         "Claude weekly", "58%", "Resets in 4d · ",
     )
+    @Test fun drawNearTheEnd() = draw(
+        "near-the-end",
+        channels.copy(
+            mode = DisplayMode.BOTH, sevenDayResets = ResetTime("9h", soon = true, left = "9h 5m", leftPct = 5),
+            battery = Battery(67, charging = false), ring = RingVolume(80, RingVolume.Mode.RINGS),
+        ),
+        314, 480, "Claude weekly", "58%", "67%", "80%",
+    )
+    /** The pop-up that says that credit ends soon. */
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xxhdpi") fun drawEndAlert() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity.setContent {
+            MaterialTheme {
+                Surface { EndsSoon(listOf("ElevenLabs ends in 2 days, 1.6M left to use", "Claude ends in 9 hours, 42% left to use"), close = {}) }
+            }
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        val view = activity.findViewById<View>(android.R.id.content)
+        val bitmap = Bitmap.createBitmap(view.width, view.height / 2, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File("build/preview").apply { mkdirs() }.resolve("ends-soon-pop-up.png").outputStream()
+            .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
     @Test @Config(sdk = [34], qualifiers = "+night") fun drawBothModesNight() =
         draw("mode-both-night", full.copy(fiveHourPct = null, mode = DisplayMode.BOTH), 300, 480, "ElevenLabs monthly")
     @Test fun drawPhoneWidth() =
@@ -260,7 +288,7 @@ class WidgetPreviewTest {
         draw("channels", channels, 370, 480, "Claude weekly", "ElevenLabs monthly", "Home", "Budget")
     @Test fun drawChannelsSmall() = draw("channels-small", channels, 370, 220, "Claude weekly", "Home")
     @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude", "58%", "ElevenLabs monthly", "6:06 PM", REFRESH)
-    @Test fun drawNarrowest() = draw("narrowest", channels, 180, 360, "Claude", "6:06 PM", REFRESH, "Search in Nova", "Open AI Usage")
+    @Test fun drawNarrowest() = draw("narrowest", channels, 180, 360, "Claude", "6:06 PM", REFRESH, "Search in Nova", "Open Total Widget")
     @Test fun drawShort() = draw("short", full, 370, 200, "Claude 5-hour", "31%")
     @Test fun drawNotConnected() =
         draw("not-connected", notConnected, 370, 380, "Claude weekly", "Manus", "Tap to connect")

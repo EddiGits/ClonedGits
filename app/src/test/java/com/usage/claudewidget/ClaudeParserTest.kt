@@ -81,6 +81,14 @@ class ClaudeParserTest {
         assertNull(TimeFmt.resetTime(0L, 5 * h))
     }
 
+    @Test fun theTimeBarFillsTowardTheEnd() {
+        val day = 86_400_000L
+        fun reset(left: Long) = TimeFmt.resetTime(1 + left, 1L, periodMs = 10 * day)!!
+        assertEquals(listOf(0, 40, 95, 100), listOf(10 * day, 6 * day, day / 2, 5L).map { reset(it).gonePct })
+        assertEquals(listOf(false, true), listOf(day, day - 1).map { TimeFmt.isNearEnd(reset(it).leftPct!!) })
+        assertNull(TimeFmt.resetTime(day, 1L)!!.gonePct)
+    }
+
     @Test fun timeLeftIsAShareOfThePeriod() {
         val day = 86_400_000L
         assertEquals(

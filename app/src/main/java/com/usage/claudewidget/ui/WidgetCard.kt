@@ -11,11 +11,13 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,6 +32,7 @@ import com.usage.claudewidget.widget.LiveService
 import com.usage.claudewidget.widget.DisplayMode
 import com.usage.claudewidget.widget.UsageWidget
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** What the widget shows and how. [version] changes when a service is connected or dropped. */
 @Composable
@@ -137,11 +140,19 @@ fun WidgetCard(version: Int) {
                 LiveService.sync(context)
                 changed()
             }
+            if (battery) LimitSlider("Red below", storage.batteryLow) {
+                storage.batteryLow = it
+                changed()
+            }
             var ring by remember { mutableStateOf(storage.ringLine) }
             SwitchRow("Live ring volume", ring) {
                 ring = it
                 storage.ringLine = it
                 LiveService.sync(context)
+                changed()
+            }
+            if (ring) LimitSlider("Red when muted or under 10%, orange below", storage.ringLow) {
+                storage.ringLow = it
                 changed()
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,8 +165,21 @@ fun WidgetCard(version: Int) {
     }
 }
 
+/** Saves when the finger lifts, so the widget isn't drawn for every step on the way. */
 @Composable
-private fun SwitchRow(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun LimitSlider(text: String, value: Int, onChange: (Int) -> Unit) {
+    var now by remember { mutableIntStateOf(value) }
+    Text("$text $now%", style = MaterialTheme.typography.bodyMedium)
+    Slider(
+        value = now.toFloat(),
+        onValueChange = { now = it.roundToInt() },
+        onValueChangeFinished = { onChange(now) },
+        valueRange = 1f..99f,
+    )
+}
+
+@Composable
+internal fun SwitchRow(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(text, modifier = Modifier.weight(1f).padding(end = 12.dp))
         Switch(checked = on, onCheckedChange = onChange)

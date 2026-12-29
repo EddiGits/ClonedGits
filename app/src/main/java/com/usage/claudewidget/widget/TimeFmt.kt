@@ -2,14 +2,17 @@ package com.usage.claudewidget.widget
 
 /**
  * A reset time for the widget. [soon] gives it its own color. [left] is the longer text of the time
- * mode, and [leftPct] the share of the period still to come, null when its length is unknown.
+ * mode, and [leftPct] the share of the period still to come, null when its length is unknown. The
+ * time bar shows [gonePct], so it fills up toward the end.
  */
 data class ResetTime(
     val text: String,
     val soon: Boolean = false,
     val left: String = text,
     val leftPct: Int? = null,
-)
+) {
+    val gonePct: Int? get() = leftPct?.let { 100 - it }
+}
 
 /** What each row of the widget shows. */
 enum class DisplayMode { USAGE, TIME, BOTH }
@@ -55,6 +58,9 @@ object TimeFmt {
             leftPct = if (periodMs <= 0L) null else (left * 100 / periodMs).coerceIn(0, 100).toInt(),
         )
     }
+
+    /** The last tenth of a period: its bar is red then, and an alert says so if credit is left. */
+    fun isNearEnd(leftPct: Int): Boolean = leftPct < 10
 
     /** Whether a row's name, e.g. "ChatGPT 5-hour", is that of a limit that lasts a day at most. */
     fun isShortLimit(label: String): Boolean = label.endsWith("-hour") || label.endsWith("daily")

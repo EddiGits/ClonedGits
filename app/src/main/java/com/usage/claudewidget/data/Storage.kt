@@ -5,7 +5,9 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.usage.claudewidget.services.ServiceSnapshot
+import com.usage.claudewidget.widget.Battery
 import com.usage.claudewidget.widget.DisplayMode
+import com.usage.claudewidget.widget.RingVolume
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -110,6 +112,31 @@ class Storage private constructor(
     var ringLine: Boolean
         get() = snapshot.getBoolean("ring_line", true)
         set(v) = snapshot.edit().putBoolean("ring_line", v).apply()
+
+    /** The battery line turns red below this percent. */
+    var batteryLow: Int
+        get() = snapshot.getInt("battery_low", Battery.DEFAULT_LOW)
+        set(v) = snapshot.edit().putInt("battery_low", v).apply()
+
+    /** The ring volume line turns orange below this percent. */
+    var ringLow: Int
+        get() = snapshot.getInt("ring_low", RingVolume.DEFAULT_LOW)
+        set(v) = snapshot.edit().putInt("ring_low", v).apply()
+
+    /** A pop-up when credit is left and its time is nearly over. */
+    var endAlerts: Boolean
+        get() = snapshot.getBoolean("end_alerts", true)
+        set(v) = snapshot.edit().putBoolean("end_alerts", v).apply()
+
+    /** The end that each service's last alert was about. */
+    var alertedEnds: Map<String, Long>
+        get() = try {
+            val o = JSONObject(snapshot.getString("alerted_ends", null) ?: "{}")
+            o.keys().asSequence().associateWith { o.getLong(it) }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+        set(v) = snapshot.edit().putString("alerted_ends", JSONObject(v).toString()).apply()
 
     /** What the search button opens, as the launcher handed it out; null until the user picked it. */
     var searchShortcut: String?

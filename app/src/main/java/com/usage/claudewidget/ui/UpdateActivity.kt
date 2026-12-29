@@ -119,7 +119,7 @@ private fun UpdateSteps(visits: Int, close: () -> Unit) {
     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (offers.isEmpty()) "Everything is up to date" else "Updates", style = MaterialTheme.typography.titleLarge)
         if (current != null && !allowed) {
-            Text("Android needs your okay once: allow AI Usage to install apps, then come back here.")
+            Text("Android needs your okay once: allow Total Widget to install apps, then come back here.")
             Button(onClick = {
                 runCatching {
                     context.startActivity(

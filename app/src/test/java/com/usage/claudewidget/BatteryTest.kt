@@ -4,7 +4,9 @@ import android.media.AudioManager
 import com.usage.claudewidget.widget.Battery
 import com.usage.claudewidget.widget.RingVolume
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BatteryTest {
@@ -15,12 +17,26 @@ class BatteryTest {
         assertNull(Battery.of(50, 0, 0))
     }
 
-    @Test fun lowIsYellowThenRed() {
-        fun level(pct: Int) = Battery(pct, charging = false).level
-        assertEquals(Battery.Level.FINE, level(31))
-        assertEquals(Battery.Level.LOW, level(30))
-        assertEquals(Battery.Level.LOW, level(16))
-        assertEquals(Battery.Level.NEARLY_EMPTY, level(15))
+    @Test fun batteryIsLowBelowTheLimitUnlessItCharges() {
+        assertTrue(Battery(9, charging = false).isLow(10))
+        assertFalse(Battery(10, charging = false).isLow(10))
+        assertFalse(Battery(5, charging = true).isLow(10))
+        assertTrue(Battery(24, charging = false).isLow(25))
+    }
+
+    @Test fun ringVolumeWarnsAsAlertBarsDoes() {
+        fun warning(pct: Int, mode: RingVolume.Mode = RingVolume.Mode.RINGS) = RingVolume(pct, mode).warning(20)
+        assertEquals(RingVolume.Warning.NONE, warning(20))
+        assertEquals(RingVolume.Warning.LOW, warning(19))
+        assertEquals(RingVolume.Warning.LOW, warning(10))
+        assertEquals(RingVolume.Warning.VERY_LOW, warning(9))
+        assertEquals(RingVolume.Warning.VERY_LOW, warning(0, RingVolume.Mode.VIBRATES))
+    }
+
+    @Test fun aTapSetsTheStepNearestTo80() {
+        assertEquals(12, RingVolume.tapStep(15))
+        assertEquals(6, RingVolume.tapStep(7))
+        assertEquals(20, RingVolume.tapStep(25))
     }
 
     @Test fun ringVolumeSaysWhenThePhoneIsMuted() {

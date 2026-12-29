@@ -3,11 +3,16 @@ package com.usage.claudewidget.widget
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
+import com.usage.claudewidget.R
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.work.RefreshScheduler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Tap action when the widget is healthy: kick off an immediate refresh. */
 class RefreshAction : ActionCallback {
@@ -29,14 +34,43 @@ class ToggleRowAction : ActionCallback {
     ) {
         val storage = Storage.get(context)
         val id = parameters[ID] ?: return
-        storage.opened = if (parameters[OPENED] == true) null else id
-        UsageWidget.updateAll(context)
+        val opened = if (parameters[OPENED] == true) null else id
+        storage.opened = opened
+        UsageWidget.change(context) { it.copy(opened = opened) }
     }
 
     companion object {
         val ID = ActionParameters.Key<String>("row_id")
         /** Whether the row is open as the user sees it. */
         val OPENED = ActionParameters.Key<Boolean>("row_opened")
+    }
+}
+
+/** Tap on the ring volume line: ring at 80%, or ask for what Android wants first. */
+class SetRingAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters,
+    ) {
+        try {
+            RingVolume.setToTap(context)
+        } catch (_: SecurityException) {
+            withContext(Dispatchers.Main) {
+                Toast.makeText(
+                    context, "Allow ${context.getString(R.string.app_name)} here to end silent mode, then tap the line again.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+            try {
+                context.startActivity(
+                    Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Exception) {
+            }
+        }
+        val now = RingVolume.read(context)
+        UsageWidget.change(context) { if (it.ring == null) it else it.copy(ring = now) }
     }
 }
 

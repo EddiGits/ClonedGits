@@ -119,7 +119,7 @@ private fun SessionsList(close: () -> Unit) {
                     change(new)
                     if (added == 0) "No new sessions." else "Added $added new. Press Edit to sort them."
                 }
-                ClaudeListFinder.Result.NeedsLogin -> "Sign in to Claude in the AI Usage app first."
+                ClaudeListFinder.Result.NeedsLogin -> "Sign in to Claude in the Total Widget app first."
                 is ClaudeListFinder.Result.Nothing ->
                     "Found no sessions on claude.ai. Press Edit to paste them instead. (${r.detail})"
             }

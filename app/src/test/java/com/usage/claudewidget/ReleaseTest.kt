@@ -66,8 +66,8 @@ class ReleaseTest {
     @Test fun theButtonNamesTheApps() {
         assertEquals("Update Notes", updateText(listOf("Notes"), 100f))
         assertEquals("Update Recipes and Notes", updateText(listOf("Recipes", "Notes"), 244f))
-        assertEquals("Update Recipes, Notes and AI Usage", updateText(listOf("Recipes", "Notes", "AI Usage"), 300f))
-        assertEquals("Update 3 apps", updateText(listOf("Recipes", "Notes", "AI Usage"), 244f))
+        assertEquals("Update Recipes, Notes and Total Widget", updateText(listOf("Recipes", "Notes", "Total Widget"), 300f))
+        assertEquals("Update 3 apps", updateText(listOf("Recipes", "Notes", "Total Widget"), 244f))
     }
 
     @Test fun survivesStorage() {

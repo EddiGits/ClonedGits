@@ -26,6 +26,8 @@ interface UsageService {
     val connect: Connect
     /** Its rows show credits, which the user can switch between a number and the percent left. */
     val showsCredits: Boolean get() = false
+    /** False where the number left counts more than the period's own credits. */
+    val numberIsOfThePeriod: Boolean get() = true
     /** Smallest time between two background fetches, for a source that is slow to read. */
     val refreshEveryMs: Long get() = 0L
     /** Pages the user may need, each with its button text; opened in the browser. */
@@ -127,6 +129,7 @@ object ElevenLabsService : ApiKeyService() {
 object ManusService : ApiKeyService() {
     override val id = "manus"
     override val title = "Manus"
+    override val numberIsOfThePeriod = false // add-on and free credits don't end with the month
     override val barColorRes = R.color.bar_manus
     override val usageUrl = "https://manus.im/app"
     override val connect = Connect.ApiKey(

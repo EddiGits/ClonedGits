@@ -19,8 +19,13 @@ import androidx.compose.ui.unit.dp
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
     "1.10" to listOf(
+        "New name: Total Widget",
         "Updates of your other apps show on the widget by name; a tap opens them in a pop-up",
-        "Live battery bar with the ring volume under it, each with a switch",
+        "Live battery and ring volume lines, red when low as in Alert Bars; each has a switch and a limit",
+        "A tap on the ring volume line sets it to 80%",
+        "The arrows open and close faster",
+        "Time bars fill toward the end, in their service's color, and turn red in the last 10%",
+        "A pop-up when credit is left and its time ends soon; allow it once under Alerts",
         "Search button that opens Nova's search; pick it once from Nova's list",
     ),
     "1.9" to listOf(

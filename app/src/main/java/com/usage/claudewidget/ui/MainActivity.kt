@@ -43,6 +43,14 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
+    /** Goes up each time the user comes back, as from one of Android's settings. */
+    private var visits by mutableIntStateOf(0)
+
+    override fun onResume() {
+        super.onResume()
+        visits++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Push.listen(this)
@@ -50,7 +58,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    SetupScreen(addChannels = intent?.action == ACTION_CHANNELS)
+                    SetupScreen(addChannels = intent?.action == ACTION_CHANNELS, visits)
                 }
             }
         }
@@ -63,7 +71,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @androidx.compose.runtime.Composable
-private fun SetupScreen(addChannels: Boolean) {
+private fun SetupScreen(addChannels: Boolean, visits: Int) {
     val context = LocalContext.current
     val storage = remember { Storage.get(context) }
     val scope = rememberCoroutineScope()
@@ -86,7 +94,7 @@ private fun SetupScreen(addChannels: Boolean) {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("AI Usage", style = MaterialTheme.typography.headlineSmall)
+        Text("Total Widget", style = MaterialTheme.typography.headlineSmall)
         UpdateCard()
         if (addChannels) ChannelsCard(signedIn = storage.isLoggedIn, lookNow = true)
         Text("Claude", style = MaterialTheme.typography.titleMedium)
@@ -102,6 +110,7 @@ private fun SetupScreen(addChannels: Boolean) {
 
         if (!addChannels) ChannelsCard(signedIn = storage.isLoggedIn, lookNow = false)
         WidgetCard(version)
+        AlertCard(visits)
         ChangeLogCard()
 
         OutlinedButton(onClick = {

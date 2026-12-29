@@ -19,13 +19,18 @@ import com.usage.claudewidget.services.Meter
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.update.Updates
 import java.text.DateFormat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 class UsageWidget : GlanceAppWidget() {
 
-    // Reusable buckets; Glance maps any real size to the nearest one that fits.
+    // Reusable buckets; Glance maps any real size to the nearest one that fits. Every drawing makes
+    // one picture of the widget for each of them, so a size that looks like another only costs time.
     override val sizeMode = SizeMode.Responsive(
         setOf(
             DpSize(60.dp, 60.dp),    // Compact (~1x1)
@@ -33,17 +38,57 @@ class UsageWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            // Read here, so that a change shows at once while the widget's session is still open;
-            // Glance alone would keep the content it drew when that session started.
-            changes.collectAsState().value
-            GlanceTheme {
-                UsageWidgetContent(readState(context))
+        val known = shown.value
+        val first = known ?: read(context)
+        coroutineScope {
+            // What is known shows at once; whatever changed since then follows.
+            if (known != null) launch { read(context) }
+            provideContent {
+                // Collected here, so that a change shows at once while the widget's session is still
+                // open; Glance alone would keep the content it drew when that session started.
+                val state = shown.collectAsState().value ?: first
+                GlanceTheme { UsageWidgetContent(state) }
             }
         }
     }
 
-    private fun readState(context: Context): WidgetState {
+    companion object {
+        // Wider: room for "Updated" and "Resets in" (a phone's full width), then for full names.
+        private val FULL_WIDTHS = listOf(180, 280, 340)
+        // Taller: room for the phone's lines and the channels under the list.
+        private val FULL_HEIGHTS = listOf(110, 170)
+
+        /** Key of Claude's own rows among the choices of what to show. */
+        const val CLAUDE = "claude"
+
+        /** What the widget shows, shared by all its sizes and kept while the app runs. */
+        private val shown = MutableStateFlow<WidgetState?>(null)
+
+        private suspend fun read(context: Context): WidgetState = withContext(Dispatchers.IO) {
+            val fresh = StateReader.readState(context)
+            // An arrow tapped while this was reading wins.
+            fresh.copy(opened = Storage.get(context).opened).also { shown.value = it }
+        }
+
+        /** Reads everything again and draws it. */
+        suspend fun updateAll(context: Context) {
+            read(context)
+            UsageWidget().updateAll(context)
+        }
+
+        /** Draws only what [change] makes different, without reading the rest again. */
+        suspend fun change(context: Context, change: (WidgetState) -> WidgetState) {
+            if (shown.value == null) read(context)
+            shown.update { it?.let(change) }
+            UsageWidget().updateAll(context)
+        }
+    }
+}
+
+/** Everything the widget shows, from what is stored. Slow enough that one drawing should do it once. */
+private object StateReader {
+
+    fun readState(context: Context): WidgetState {
         val s = Storage.get(context)
         val now = System.currentTimeMillis()
         val claude = s.shownChoice(CLAUDE) ?: true
@@ -93,6 +138,8 @@ class UsageWidget : GlanceAppWidget() {
             opened = s.opened,
             services = services,
             anyService = shown.any { it.isConnected(s) } || !claude,
+            batteryLow = s.batteryLow,
+            ringLow = s.ringLow,
             showClaude = claude,
             claudeName = s.rowName(CLAUDE) ?: "Claude",
             mode = s.displayMode,
@@ -131,23 +178,7 @@ class UsageWidget : GlanceAppWidget() {
     private fun clock(at: Long, now: Long): String =
         DateUtils.formatSameDayTime(at, now, DateFormat.SHORT, DateFormat.SHORT).toString()
 
-    companion object {
-        // Wider: room for "Updated" and "Resets in" (a phone's full width), then for full names.
-        private val FULL_WIDTHS = listOf(180, 280, 340)
-        // Taller: room to keep more channel rows in view.
-        private val FULL_HEIGHTS = listOf(110, 170, 260, 360)
-
-        /** Key of Claude's own rows among the choices of what to show. */
-        const val CLAUDE = "claude"
-
-        private const val HOUR_MS = 3_600_000L
-        private const val WEEK_MS = 7 * 24 * HOUR_MS
-
-        private val changes = MutableStateFlow(0)
-
-        suspend fun updateAll(context: Context) {
-            changes.update { it + 1 }
-            UsageWidget().updateAll(context)
-        }
-    }
+    private const val CLAUDE = UsageWidget.CLAUDE
+    private const val HOUR_MS = 3_600_000L
+    private const val WEEK_MS = 7 * 24 * HOUR_MS
 }
