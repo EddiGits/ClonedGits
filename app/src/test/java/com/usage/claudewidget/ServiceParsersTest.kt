@@ -4,6 +4,7 @@ import com.usage.claudewidget.services.ServiceParsers
 import com.usage.claudewidget.services.ServiceSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -24,6 +25,11 @@ class ServiceParsersTest {
         assertEquals("400,000 of this month's 2,000,000 used · pro plan", s.detail)
         assertEquals("5,600,000 left of 6,000,000", s.whole!!.value)
         assertEquals(6.67f, s.whole!!.usedPct!!, 0.01f)
+        assertEquals(
+            listOf("All 6M credits" to "7%", "Left this month" to "1.6M of 2M", "Left in all" to "5.6M of 6M"),
+            s.details.map { it.label to it.figure(preferNumber = false) },
+        )
+        assertEquals("5.6M left", s.details[0].figure(preferNumber = true))
     }
 
     @Test fun elevenLabsPastTheMonthShowsNothingLeft() {
@@ -41,6 +47,7 @@ class ServiceParsersTest {
         assertEquals(15.8f, s.meters.single().usedPct!!, 0.01f)
         assertEquals(0L, s.meters.single().resetsAtEpochMs)
         assertNull(s.whole)
+        assertTrue(s.details.isEmpty())
     }
 
     @Test fun shortNumbersNeverPromiseTooMuch() {
@@ -153,6 +160,7 @@ class ServiceParsersTest {
         assertEquals(whole, ServiceSnapshot.fromJson(whole.toJson()))
         // Stored by version 1.4, before there was a whole.
         assertNull(ServiceSnapshot.fromJson("""{"detail":"","fetched_at":1,"meters":[]}""")!!.whole)
+        assertTrue(ServiceSnapshot.fromJson("""{"detail":"","fetched_at":1,"meters":[]}""")!!.details.isEmpty())
         assertNull(ServiceSnapshot.fromJson("junk"))
     }
 }

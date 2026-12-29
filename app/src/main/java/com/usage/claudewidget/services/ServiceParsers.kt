@@ -41,6 +41,17 @@ object ServiceParsers {
                 value = "${credits((limit - used).coerceAtLeast(0.0))} left of ${credits(limit)}",
                 resetsAtEpochMs = reset,
             ),
+            details = if (limit <= month) emptyList() else listOf(
+                Meter(
+                    label = "All ${short(limit)} credits",
+                    usedPct = percent(used, limit),
+                    value = "${short((limit - used).coerceAtLeast(0.0))} left",
+                    resetsAtEpochMs = reset,
+                    periodMs = monthBefore(reset),
+                ),
+                Meter("Left this month", null, "${short((month - used).coerceAtLeast(0.0))} of ${short(month)}"),
+                Meter("Left in all", null, "${short((limit - used).coerceAtLeast(0.0))} of ${short(limit)}"),
+            ),
         )
     }
 

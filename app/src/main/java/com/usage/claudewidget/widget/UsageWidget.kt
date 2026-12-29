@@ -15,6 +15,7 @@ import com.usage.claudewidget.data.AuthState
 import com.usage.claudewidget.data.ChannelImages
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.data.UsageSnapshot
+import com.usage.claudewidget.services.Meter
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.update.Updates
 import java.text.DateFormat
@@ -49,7 +50,16 @@ class UsageWidget : GlanceAppWidget() {
         val shown = Services.ALL.filter { it.isShown(s) }
         val services = shown.map { service ->
             val snap = s.serviceSnapshot(service.id)
+            fun row(it: Meter) = ServiceMeter(
+                label = s.rowName(service.id)
+                    ?.let { name -> if (it.label.startsWith(service.rowName)) name + it.label.removePrefix(service.rowName) else null }
+                    ?: it.label,
+                value = it.figure(preferNumber = s.showsNumber(service.id)),
+                barPct = it.usedPct?.roundToInt(),
+                resets = TimeFmt.resetTime(it.resetsAtEpochMs, now, TimeFmt.isShortLimit(it.label), it.periodMs),
+            )
             ServiceRows(
+                id = service.id,
                 title = s.rowName(service.id) ?: service.title,
                 barColorRes = service.barColorRes,
                 url = service.usageUrl,
@@ -60,17 +70,8 @@ class UsageWidget : GlanceAppWidget() {
                     snap == null -> "Waiting for first update"
                     else -> null
                 },
-                meters = snap?.meters.orEmpty().map {
-                    ServiceMeter(
-                        label = s.rowName(service.id)
-                            ?.let { name -> name + it.label.removePrefix(service.rowName) } ?: it.label,
-                        value = it.figure(preferNumber = s.showsNumber(service.id)),
-                        barPct = it.usedPct?.roundToInt(),
-                        resets = TimeFmt.resetTime(
-                            it.resetsAtEpochMs, now, TimeFmt.isShortLimit(it.label), it.periodMs,
-                        ),
-                    )
-                },
+                meters = snap?.meters.orEmpty().map(::row),
+                details = snap?.details.orEmpty().map(::row),
                 oldAsOf = snap?.fetchedAtEpochMs?.takeIf { service.isConnected(s) && TimeFmt.isStale(it, now, service.refreshEveryMs) }
                     ?.let { clock(it, now) },
             )
@@ -87,7 +88,7 @@ class UsageWidget : GlanceAppWidget() {
             bottomBar = s.bottomBar,
             update = Updates.waiting(context)?.version,
             channels = chips(context, s),
-            claudeExpanded = s.claudeExpanded,
+            opened = s.opened,
             services = services,
             anyService = shown.any { it.isConnected(s) } || !claude,
             showClaude = claude,

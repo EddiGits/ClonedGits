@@ -20,16 +20,23 @@ class RefreshAction : ActionCallback {
     }
 }
 
-/** The arrow on Claude's weekly row: open or close All models and Fable. */
-class ToggleClaudeAction : ActionCallback {
+/** The arrow on a row: open that service's details and hide the others, or bring them all back. */
+class ToggleRowAction : ActionCallback {
     override suspend fun onAction(
         context: Context,
         glanceId: GlanceId,
         parameters: ActionParameters,
     ) {
         val storage = Storage.get(context)
-        storage.claudeExpanded = !storage.claudeExpanded
+        val id = parameters[ID] ?: return
+        storage.opened = if (parameters[OPENED] == true) null else id
         UsageWidget.updateAll(context)
+    }
+
+    companion object {
+        val ID = ActionParameters.Key<String>("row_id")
+        /** Whether the row is open as the user sees it. */
+        val OPENED = ActionParameters.Key<Boolean>("row_opened")
     }
 }
 

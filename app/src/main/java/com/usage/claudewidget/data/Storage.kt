@@ -96,10 +96,10 @@ class Storage private constructor(
         get() = snapshot.getBoolean("bottom_bar", true)
         set(v) = snapshot.edit().putBoolean("bottom_bar", v).apply()
 
-    /** Claude's weekly row opened into All models and Fable. */
-    var claudeExpanded: Boolean
-        get() = snapshot.getBoolean("claude_expanded", false)
-        set(v) = snapshot.edit().putBoolean("claude_expanded", v).apply()
+    /** The one service whose details the widget shows, with all others hidden; null shows them all. */
+    var opened: String?
+        get() = snapshot.getString("opened", null)
+        set(v) = snapshot.edit().putString("opened", v).apply()
 
     /** Whether a credits service shows the number left instead of the percent used. */
     fun showsNumber(id: String): Boolean = snapshot.getBoolean("number_$id", false)

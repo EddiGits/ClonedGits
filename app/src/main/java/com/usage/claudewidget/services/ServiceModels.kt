@@ -34,6 +34,8 @@ data class ServiceSnapshot(
     val fetchedAtEpochMs: Long,
     /** The whole allowance where the widget counts only a part of it; opened by an arrow in the app. */
     val whole: Meter? = null,
+    /** More rows for the widget, shown while the service's row is opened with its arrow. */
+    val details: List<Meter> = emptyList(),
 ) {
     fun toJson(): String = JSONObject()
         .put("detail", detail)
@@ -42,6 +44,9 @@ data class ServiceSnapshot(
             meters.forEach { put(encode(it)) }
         })
         .putOpt("whole", whole?.let(::encode))
+        .put("details", JSONArray().apply {
+            details.forEach { put(encode(it)) }
+        })
         .toString()
 
     companion object {
@@ -49,12 +54,13 @@ data class ServiceSnapshot(
             if (raw.isNullOrBlank()) return null
             return try {
                 val o = JSONObject(raw)
-                val arr = o.getJSONArray("meters")
+                fun list(arr: JSONArray?) = (0 until (arr?.length() ?: 0)).map { decode(arr!!.getJSONObject(it)) }
                 ServiceSnapshot(
-                    meters = (0 until arr.length()).map { decode(arr.getJSONObject(it)) },
+                    meters = list(o.getJSONArray("meters")),
                     detail = o.optString("detail", ""),
                     fetchedAtEpochMs = o.getLong("fetched_at"),
                     whole = o.optJSONObject("whole")?.let(::decode),
+                    details = list(o.optJSONArray("details")),
                 )
             } catch (_: Exception) {
                 null

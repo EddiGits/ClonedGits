@@ -59,8 +59,8 @@ data class WidgetState(
     /** There's more to show than Claude: another service is connected, or Claude is switched off. */
     val anyService: Boolean = false,
     val channels: List<ChannelChip> = emptyList(),
-    /** Claude's weekly row is open: All models and Fable each have a row. */
-    val claudeExpanded: Boolean = false,
+    /** The service whose details are open, so that only its rows show; see [openedRow]. */
+    val opened: String? = null,
     val showClaude: Boolean = true,
     val claudeName: String = "Claude",
     val mode: DisplayMode = DisplayMode.USAGE,
@@ -83,11 +83,14 @@ data class ChannelChip(
 
 /** One other service (ChatGPT, Manus, ...): its rows, or a [message] in their place. */
 data class ServiceRows(
+    val id: String,
     val title: String,
     val barColorRes: Int,
     val url: String,
     val message: String?,
     val meters: List<ServiceMeter>,
+    /** Rows that only show while the service is open; without any it has no arrow. */
+    val details: List<ServiceMeter> = emptyList(),
     /** Set when the figures are old: when they were fetched, ready to show. */
     val oldAsOf: String? = null,
 )
@@ -221,21 +224,39 @@ private class UsageRow(
     val color: ColorProvider = accent,
     /** Adds the arrow that opens or closes the row's details; null when it has none. */
     val opened: Boolean? = null,
+    /** What the arrow opens, for [ToggleRowAction]. */
+    val id: String = "",
 )
+
+/**
+ * The service that shows alone, or null for all of them. One that has nothing to open any more,
+ * as after signing out, never keeps the others hidden, since its arrow is gone too.
+ */
+internal fun openedRow(s: WidgetState): String? = s.opened?.takeIf { id ->
+    if (id == UsageWidget.CLAUDE) s.showClaude && !s.needsLogin && s.hasData && s.extras.isNotEmpty()
+    else s.services.any { it.id == id && it.message == null && it.details.isNotEmpty() }
+}
 
 /** Claude's rows, then those of every other service, each with its own tap action. */
 private fun usageRows(s: WidgetState, width: Dp, openApp: Action): List<@Composable () -> Unit> {
-    val rows = claudeRows(s, width, openApp) + s.services.flatMap { service ->
+    val opened = openedRow(s)
+    val claude = if (opened == null || opened == UsageWidget.CLAUDE) claudeRows(s, width, openApp, opened != null) else emptyList()
+    val rows = claude + s.services.filter { opened == null || it.id == opened }.flatMap { service ->
         if (service.message != null) {
             listOf(UsageRow(service.title, openApp, message = service.message))
         } else {
             val open = actionRunCallback<OpenServiceAction>(
                 actionParametersOf(OpenServiceAction.URL to service.url)
             )
-            service.meters.map { m ->
+            val shown = if (opened == null) service.meters else service.meters + service.details
+            shown.mapIndexed { i, m ->
                 UsageRow(
                     m.label, open, value = m.value, barPct = m.barPct, resets = m.resets,
-                    oldAsOf = service.oldAsOf, color = ColorProvider(service.barColorRes),
+                    // A plain line, like "Left in all", goes without the time its service has above it.
+                    oldAsOf = service.oldAsOf.takeIf { m.barPct != null || i < service.meters.size },
+                    color = ColorProvider(service.barColorRes),
+                    opened = (opened != null).takeIf { i == 0 && service.details.isNotEmpty() },
+                    id = service.id,
                 )
             }
         }
@@ -252,7 +273,7 @@ private fun usageRows(s: WidgetState, width: Dp, openApp: Action): List<@Composa
     }
 }
 
-private fun claudeRows(s: WidgetState, width: Dp, openApp: Action): List<UsageRow> = buildList {
+private fun claudeRows(s: WidgetState, width: Dp, openApp: Action, open: Boolean): List<UsageRow> = buildList {
     val claude = s.claudeName
     when {
         !s.showClaude -> if (s.services.isEmpty()) {
@@ -271,7 +292,6 @@ private fun claudeRows(s: WidgetState, width: Dp, openApp: Action): List<UsageRo
                     )
                 )
             }
-            val open = s.claudeExpanded && s.extras.isNotEmpty()
             val prefix = if (width >= FULL_TEXT_MIN_WIDTH) "$claude · " else ""
             add(
                 UsageRow(
@@ -283,6 +303,7 @@ private fun claudeRows(s: WidgetState, width: Dp, openApp: Action): List<UsageRo
                     onTap = usagePage, value = "${s.sevenDayPct}%", barPct = s.sevenDayPct,
                     resets = s.sevenDayResets, oldAsOf = s.claudeOldAsOf,
                     opened = open.takeIf { s.extras.isNotEmpty() },
+                    id = UsageWidget.CLAUDE,
                 )
             )
             if (open) s.extras.forEach { e ->
@@ -504,13 +525,17 @@ private fun MeterRow(row: UsageRow, mode: DisplayMode, room: Float, longReset: B
                 // The name takes the tap too, as the arrow alone is small for a finger.
                 Row(
                     modifier = GlanceModifier.defaultWeight().padding(vertical = 4.dp)
-                        .clickable(actionRunCallback<ToggleClaudeAction>()),
+                        .clickable(
+                            actionRunCallback<ToggleRowAction>(
+                                actionParametersOf(ToggleRowAction.ID to row.id, ToggleRowAction.OPENED to row.opened)
+                            )
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(row.name, style = TextStyle(color = quiet, fontSize = 14.sp), maxLines = 1)
                     Image(
                         provider = ImageProvider(if (row.opened) R.drawable.ic_collapse else R.drawable.ic_expand),
-                        contentDescription = if (row.opened) "Close Claude's limits" else "Show All models and Fable",
+                        contentDescription = if (row.opened) "Show all services" else "Show only ${row.name}, with details",
                         modifier = GlanceModifier.size(20.dp),
                         colorFilter = ColorFilter.tint(strong),
                     )

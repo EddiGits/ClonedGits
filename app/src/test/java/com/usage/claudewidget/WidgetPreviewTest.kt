@@ -29,8 +29,11 @@ import com.usage.claudewidget.widget.ResetTime
 import com.usage.claudewidget.widget.ServiceMeter
 import com.usage.claudewidget.widget.ServiceRows
 import com.usage.claudewidget.widget.UsageWidgetContent
+import com.usage.claudewidget.widget.openedRow
 import com.usage.claudewidget.widget.WidgetState
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,7 +62,7 @@ class WidgetPreviewTest {
 
     private fun rows(id: String, message: String?, vararg meters: ServiceMeter): ServiceRows {
         val s = Services.byId(id)!!
-        return ServiceRows(s.title, s.barColorRes, s.usageUrl, message, meters.toList())
+        return ServiceRows(s.id, s.title, s.barColorRes, s.usageUrl, message, meters.toList())
     }
 
     private val full = WidgetState(
@@ -94,7 +97,6 @@ class WidgetPreviewTest {
         channels = listOf("Home", "Projects", "Research", "Website", "Budget").map {
             ChannelChip(it, "https://claude.ai/messages/example")
         },
-        claudeExpanded = true,
     )
 
     private val mixed = full.copy(needsLogin = true, hasData = false, extras = emptyList())
@@ -105,21 +107,20 @@ class WidgetPreviewTest {
         "ChatGPT weekly", "Resets in 5d · ", "93%", "Manus monthly", "ElevenLabs monthly", "16%",
     )
     @Test fun drawWithoutBar() =
-        draw("no-bar", channels.copy(bottomBar = false), 300, 420, "All models", "Fable", "ElevenLabs monthly", "Home", "Checked 6:06 PM")
+        draw("no-bar", channels.copy(bottomBar = false), 300, 420, "Claude weekly", "ElevenLabs monthly", "Home", "Checked 6:06 PM")
     @Test fun drawOldFigures() = draw(
         "old-figures",
         full.copy(claudeOldAsOf = "2:10 PM", services = full.services.map { it.copy(oldAsOf = "1:55 PM") }),
         300, 480, "as of 2:10 PM · ", "as of 1:55 PM · ", "16%",
     )
     @Test fun drawResetSoon() = draw(
-        "reset-soon", full.copy(fiveHourPct = null, claudeExpanded = true, sevenDayResets = ResetTime("9h", soon = true)),
+        "reset-soon", full.copy(fiveHourPct = null, opened = "claude", sevenDayResets = ResetTime("9h", soon = true)),
         300, 420, "Resets in 9h · ", "Resets in 4d · ",
     )
     @Test fun drawIcons() {
         val picture = Bitmap.createBitmap(84, 84, Bitmap.Config.ARGB_8888)
         Canvas(picture).drawCircle(42f, 42f, 42f, Paint().apply { color = 0xFF2F7DE1.toInt() })
         val mixedIcons = channels.copy(
-            claudeExpanded = false,
             channels = listOf(
                 ChannelChip("Home", "https://claude.ai/messages/example", image = picture),
                 ChannelChip("Projects", "https://claude.ai/messages/example", emoji = "\uD83D\uDE80"),
@@ -148,8 +149,44 @@ class WidgetPreviewTest {
             "ChatGPT API monthly", "No credit yet",
         )
     }
+    private val withDetails = channels.copy(
+        services = full.services.map {
+            if (it.id != "elevenlabs") it else it.copy(
+                details = listOf(
+                    ServiceMeter("All 6M credits", "7%", 7, ResetTime("12d", left = "12d 3h", leftPct = 40)),
+                    ServiceMeter("Left this month", "1.6M of 2M", null, null),
+                    ServiceMeter("Left in all", "5.6M of 6M", null, null),
+                ),
+            )
+        },
+    )
+    @Test fun drawOpenClaude() = draw(
+        "open-claude", withDetails.copy(opened = "claude"), 300, 480, "All models", "Fable", "Home", "Checked 6:06 PM",
+        hidden = listOf("Claude weekly", "ChatGPT weekly", "Manus monthly", "ElevenLabs monthly", "All 6M credits"),
+    )
+    @Test fun drawOpenElevenLabs() = draw(
+        "open-elevenlabs", withDetails.copy(opened = "elevenlabs"), 300, 480,
+        "ElevenLabs monthly", "16%", "All 6M credits", "7%", "Left this month", "1.6M of 2M", "Left in all", "5.6M of 6M", "Home",
+        hidden = listOf("Claude weekly", "ChatGPT weekly", "Manus monthly"),
+    )
+    @Test fun drawAllClosed() = draw(
+        "all-closed", withDetails, 300, 480, "Claude weekly", "ChatGPT weekly", "Manus monthly", "ElevenLabs monthly",
+        hidden = listOf("Fable", "All 6M credits", "Left in all"),
+    )
+    /** An open service that has nothing to open any more has no arrow to close it with either. */
+    @Test fun nothingStaysHiddenWithoutAnArrow() {
+        assertEquals("claude", openedRow(withDetails.copy(opened = "claude")))
+        assertEquals("elevenlabs", openedRow(withDetails.copy(opened = "elevenlabs")))
+        assertNull(openedRow(withDetails))
+        assertNull(openedRow(withDetails.copy(opened = "claude", needsLogin = true)))
+        assertNull(openedRow(withDetails.copy(opened = "claude", extras = emptyList())))
+        assertNull(openedRow(withDetails.copy(opened = "claude", showClaude = false)))
+        assertNull(openedRow(full.copy(opened = "elevenlabs")))
+        assertNull(openedRow(withDetails.copy(opened = "elevenlabs", services = emptyList())))
+        assertNull(openedRow(withDetails.copy(opened = "manus")))
+    }
     @Test fun drawUpdateButton() =
-        draw("update", channels.copy(claudeExpanded = false, update = "1.7"), 300, 480, "Update to 1.7", "Checked 6:06 PM")
+        draw("update", channels.copy(update = "1.8"), 300, 480, "Update to 1.8", "Checked 6:06 PM")
     @Test fun drawTimeMode() = draw(
         "mode-time", full.copy(fiveHourPct = null, mode = DisplayMode.TIME, claudeName = "Mine"), 300, 480,
         "Mine weekly", "4d 6h left", "12d 3h left",
@@ -163,8 +200,8 @@ class WidgetPreviewTest {
     @Test fun drawPhoneWidth() =
         draw("phone-width", full, 300, 480, "Claude weekly", "Resets in 4d · ", "58%", "Resets in 12d · ", "16%")
     @Test fun drawChannels() =
-        draw("channels", channels, 370, 480, "Claude · Fable", "ElevenLabs monthly", "Home", "Budget")
-    @Test fun drawChannelsSmall() = draw("channels-small", channels, 370, 220, "Claude · All models", "Home")
+        draw("channels", channels, 370, 480, "Claude weekly", "ElevenLabs monthly", "Home", "Budget")
+    @Test fun drawChannelsSmall() = draw("channels-small", channels, 370, 220, "Claude weekly", "Home")
     @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude", "58%", "ElevenLabs monthly")
     @Test fun drawShort() = draw("short", full, 370, 200, "Claude 5-hour", "31%")
     @Test fun drawNotConnected() =
@@ -174,7 +211,7 @@ class WidgetPreviewTest {
     @Test @Config(sdk = [34], qualifiers = "+night") fun drawNight() =
         draw("channels-night", channels, 370, 480, "ElevenLabs monthly")
 
-    private fun draw(name: String, state: WidgetState, w: Int, h: Int, vararg expected: String) = runBlocking {
+    private fun draw(name: String, state: WidgetState, w: Int, h: Int, vararg expected: String, hidden: List<String> = emptyList()) = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.resources.displayMetrics.density = SCALE
         context.resources.displayMetrics.scaledDensity = SCALE
@@ -200,6 +237,7 @@ class WidgetPreviewTest {
         out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val shown = texts(view)
         val missing = expected.filter { it !in shown }
+        assertEquals("$name shows a hidden row", emptyList<String>(), hidden.filter { it in shown })
         assertTrue("$name: $missing missing from $shown\n${lists(view)}\n${widgetLog()}", missing.isEmpty())
     }
 
