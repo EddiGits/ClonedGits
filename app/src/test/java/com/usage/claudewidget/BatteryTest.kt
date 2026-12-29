@@ -2,6 +2,7 @@ package com.usage.claudewidget
 
 import android.media.AudioManager
 import com.usage.claudewidget.widget.Battery
+import com.usage.claudewidget.widget.Gauge
 import com.usage.claudewidget.widget.RingVolume
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,5 +46,12 @@ class BatteryTest {
         assertEquals(RingVolume(0, RingVolume.Mode.VIBRATES), RingVolume.of(5, 7, AudioManager.RINGER_MODE_VIBRATE))
         assertEquals("Silent", RingVolume.of(0, 7, AudioManager.RINGER_MODE_SILENT)!!.text)
         assertNull(RingVolume.of(0, 0, AudioManager.RINGER_MODE_NORMAL))
+    }
+
+    @Test fun onlyAFullGaugeIsAClosedRound() {
+        assertEquals(360f, Gauge.sweep(100), 0f)
+        assertTrue(Gauge.sweep(99) < 350f)
+        assertEquals(180f, Gauge.sweep(50), 0.01f)
+        assertTrue(Gauge.sweep(1) > 0f)
     }
 }

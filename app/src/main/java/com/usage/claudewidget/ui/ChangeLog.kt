@@ -9,6 +9,10 @@ private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.13" to listOf(
+        "Battery and ring volume as round gauges, side by side",
+        "A full search bar beside the refresh button",
+    ),
     "1.12" to listOf("Nothing new: a test of instant updates"),
     "1.11" to listOf(
         "Black settings with a new look; every section opens and closes with a tap",

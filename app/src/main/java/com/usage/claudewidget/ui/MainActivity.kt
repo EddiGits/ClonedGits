@@ -211,7 +211,7 @@ private fun groups(context: Context, s: Storage, channelsFirst: Boolean): List<S
                     },
                     R.drawable.ic_battery, color(R.color.reset_soon),
                 ),
-                SectionInfo(SEARCH, "Search button", if (s.searchShortcut == null) "Pick Nova's search once" else "Opens Nova's search", R.drawable.ic_search, gray),
+                SectionInfo(SEARCH, "Search bar", if (s.searchShortcut == null) "Pick Nova's search once" else "Opens Nova's search", R.drawable.ic_search, gray),
             ),
         ),
         SectionGroup(

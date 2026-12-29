@@ -135,11 +135,11 @@ class WidgetPreviewTest {
 
     @Test fun drawWide() = draw(
         "wide", full, 370, 480,
-        "Checked 6:06 PM", REFRESH, "Claude 5-hour", "Claude weekly",
+        "6:06 PM", "Search", REFRESH, "Claude 5-hour", "Claude weekly",
         "ChatGPT weekly", "Resets in 5d · ", "93%", "Manus monthly", "ElevenLabs monthly", "16%",
     )
     @Test fun drawWithoutBar() =
-        draw("no-bar", channels.copy(bottomBar = false), 300, 420, "Claude weekly", "ElevenLabs monthly", "Home", "Checked 6:06 PM")
+        draw("no-bar", channels.copy(bottomBar = false), 300, 420, "Claude weekly", "ElevenLabs monthly", "Home", "6:06 PM", "Search")
     @Test fun drawOldFigures() = draw(
         "old-figures",
         full.copy(claudeOldAsOf = "2:10 PM", services = full.services.map { it.copy(oldAsOf = "1:55 PM") }),
@@ -193,7 +193,7 @@ class WidgetPreviewTest {
         },
     )
     @Test fun drawOpenClaude() = draw(
-        "open-claude", withDetails.copy(opened = "claude"), 300, 480, "All models", "Fable", "Home", "Checked 6:06 PM",
+        "open-claude", withDetails.copy(opened = "claude"), 300, 480, "All models", "Fable", "Home", "6:06 PM", "Search",
         hidden = listOf("Claude weekly", "ChatGPT weekly", "Manus monthly", "ElevenLabs monthly", "All 6M credits"),
     )
     @Test fun drawOpenElevenLabs() = draw(
@@ -218,7 +218,7 @@ class WidgetPreviewTest {
         assertNull(openedRow(withDetails.copy(opened = "manus")))
     }
     @Test fun drawUpdateButton() =
-        draw("update", channels.copy(updates = listOf("Eddi Station")), 300, 480, "Update Eddi Station", "Checked 6:06 PM")
+        draw("update", channels.copy(updates = listOf("Eddi Station")), 300, 480, "Update Eddi Station", "6:06 PM", "Search")
     @Test fun drawUpdatesOfTwoApps() =
         draw("update-two-apps", channels.copy(updates = listOf("Recipes", "Notes")), 300, 480, "Update Recipes and Notes")
     @Test fun drawUpdatesOfManyApps() = draw(
@@ -249,14 +249,14 @@ class WidgetPreviewTest {
     private val phone = channels.copy(battery = Battery(82, charging = false), ring = RingVolume(60, RingVolume.Mode.RINGS))
     @Test fun drawChargingAndLowVolume() = draw(
         "charging", channels.copy(battery = Battery(8, charging = true), ring = RingVolume(13, RingVolume.Mode.RINGS)), 300, 480,
-        "\u26A1", "8%", "13%",
+        "Charging", "8%", "13%",
     )
     @Test fun drawBatteryNarrow() = draw("battery-narrow", phone, 180, 480, "82%", "60%")
     @Test @Config(sdk = [34], qualifiers = "+night") fun drawBatteryNight() = draw("battery-night", phone, 340, 480, "82%", "60%")
     @Test fun drawBattery() =
-        draw("battery", phone, 300, 480, "82%", "\uD83D\uDD0B", "60%", "\uD83D\uDD14", "ElevenLabs monthly", "Home", "Search in Nova")
+        draw("battery", phone, 300, 480, "82%", "Battery", "60%", "Ring volume", "Tap for 80%", "ElevenLabs monthly", "Home", "Search in Nova")
     @Test fun drawBatteryLowAndSilent() =
-        draw("battery-low", channels.copy(battery = Battery(8, charging = false), ring = RingVolume(0, RingVolume.Mode.SILENT), updates = listOf("Recipes", "Notes")), 300, 480, "8%", "Silent")
+        draw("battery-low", channels.copy(battery = Battery(8, charging = false), ring = RingVolume(0, RingVolume.Mode.SILENT), updates = listOf("Recipes", "Notes")), 300, 480, "8%", "Silent", "Update Recipes and Notes")
     @Test fun drawTimeMode() = draw(
         "mode-time", full.copy(fiveHourPct = null, mode = DisplayMode.TIME, claudeName = "Mine"), 300, 480,
         "Mine weekly", "Resets in 4d · ", "58%", "Resets in 12d · ", "16%",

@@ -14,7 +14,6 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
@@ -39,8 +38,6 @@ import androidx.glance.LocalContext
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
-import android.view.View
-import android.widget.RemoteViews
 import com.usage.claudewidget.R
 import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.ui.MainActivity
@@ -130,6 +127,8 @@ private val COMPACT_MAX_WIDTH = 130.dp
 private val WIDE_MIN_WIDTH = 280.dp
 private val FULL_TEXT_MIN_WIDTH = 340.dp
 private val CHANNEL_HEIGHT = ChannelLinks.PLUS_DP.dp
+private val STRIP_HEIGHT = 30.dp
+private val TWO_TILES_MIN_WIDTH = 240.dp
 private const val GLANCE_CHILDREN = 10
 
 /**
@@ -204,7 +203,7 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
     Column(modifier = GlanceModifier.fillMaxSize()) {
         val rows = buildList {
             addAll(usageRows(s, width, openApp))
-            if (phone && !pinned) add { PhoneLines(s) }
+            if (phone && !pinned) add { PhoneLines(s, inner) }
             if (s.channels.isNotEmpty() && !pinned) add { ChannelRow(s.channels, inner) }
         }
         if (scrolls) {
@@ -217,7 +216,7 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
                 rows.forEach { row -> row() }
             }
         }
-        if (phone && pinned) PhoneLines(s)
+        if (phone && pinned) PhoneLines(s, inner)
         if (s.channels.isNotEmpty() && pinned) {
             Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp)) { ChannelRow(s.channels, inner) }
         }
@@ -228,7 +227,7 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
         if (s.updates.isNotEmpty()) UpdateButton(updateText(s.updates, inner.value - 24f))
         // The round channel icons need more room above the line than the rows between them do.
         val iconsAbove = s.channels.isNotEmpty() && pinned && !s.bottomBar && s.updates.isEmpty()
-        Spacer(GlanceModifier.height(if (iconsAbove) 12.dp else 6.dp))
+        Spacer(GlanceModifier.height(if (iconsAbove) 10.dp else 6.dp))
         Strip(s.updated, openApp, roomy = width >= WIDE_MIN_WIDTH)
     }
 }
@@ -428,59 +427,83 @@ private fun MessageRow(title: String, message: String) {
     }
 }
 
-/** The phone itself: the battery, and under it how loud it rings, which a tap sets to 80%. */
+/** Battery and ring volume, as a tile each: beside one another, or one below the other on a narrow widget. */
 @Composable
-private fun PhoneLines(s: WidgetState) {
-    Column(modifier = GlanceModifier.fillMaxWidth()) {
-        if (s.battery != null) {
-            val low = s.battery.isLow(s.batteryLow)
-            PhoneBar(
-                if (low) R.id.pill_red else R.id.pill_green, s.battery.pct, "${s.battery.pct}%",
-                icon = if (s.battery.charging) "\u26A1" else "\uD83D\uDD0B",
-                description = if (s.battery.charging) "Battery, charging" else "Battery",
-            )
+private fun PhoneLines(s: WidgetState, inner: Dp) {
+    val tiles = buildList<@Composable (GlanceModifier) -> Unit> {
+        s.battery?.let { battery -> add { BatteryTile(battery, s.batteryLow, it) } }
+        s.ring?.let { ring -> add { RingTile(ring, s.ringLow, it) } }
+    }
+    if (tiles.size == 2 && inner >= TWO_TILES_MIN_WIDTH) {
+        Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 6.dp)) {
+            tiles[0](GlanceModifier.defaultWeight())
+            Spacer(GlanceModifier.width(10.dp))
+            tiles[1](GlanceModifier.defaultWeight())
         }
-        if (s.ring != null) {
-            val muted = s.ring.mode != RingVolume.Mode.RINGS
-            PhoneBar(
-                when (s.ring.warning(s.ringLow)) {
-                    RingVolume.Warning.VERY_LOW -> R.id.pill_red
-                    RingVolume.Warning.LOW -> R.id.pill_orange
-                    RingVolume.Warning.NONE -> R.id.pill_blue
-                },
-                // An empty bar would show no red, so a muted phone fills it.
-                if (muted) 100 else s.ring.pct, s.ring.text,
-                icon = when (s.ring.mode) {
-                    RingVolume.Mode.RINGS -> "\uD83D\uDD14"
-                    RingVolume.Mode.VIBRATES -> "\uD83D\uDCF3"
-                    RingVolume.Mode.SILENT -> "\uD83D\uDD15"
-                },
-                description = "Ring volume. Tap for ${RingVolume.TAP_PCT}%",
-                GlanceModifier.clickable(actionRunCallback<SetRingAction>()),
-            )
+    } else {
+        Column(modifier = GlanceModifier.fillMaxWidth()) {
+            tiles.forEach { tile -> Box(modifier = GlanceModifier.padding(bottom = 6.dp)) { tile(GlanceModifier.fillMaxWidth()) } }
         }
     }
 }
 
-/** A thick bar with round ends, which Glance's own bar can't have. [barId] is the bar of the right color. */
 @Composable
-private fun PhoneBar(
-    barId: Int,
+private fun BatteryTile(battery: Battery, low: Int, modifier: GlanceModifier) = PhoneTile(
+    battery.pct,
+    if (battery.isLow(low)) Gauge.Tone.RED else Gauge.Tone.GREEN,
+    if (battery.charging) R.drawable.ic_bolt else R.drawable.ic_battery,
+    "${battery.pct}%",
+    if (battery.charging) "Charging" else "Battery",
+    modifier,
+)
+
+@Composable
+private fun RingTile(ring: RingVolume, low: Int, modifier: GlanceModifier) = PhoneTile(
+    ring.pct,
+    when (ring.warning(low)) {
+        RingVolume.Warning.VERY_LOW -> Gauge.Tone.RED
+        RingVolume.Warning.LOW -> Gauge.Tone.ORANGE
+        RingVolume.Warning.NONE -> Gauge.Tone.BLUE
+    },
+    when (ring.mode) {
+        RingVolume.Mode.RINGS -> R.drawable.ic_bell
+        RingVolume.Mode.VIBRATES -> R.drawable.ic_vibrate
+        RingVolume.Mode.SILENT -> R.drawable.ic_bell_off
+    },
+    ring.text,
+    "Ring volume",
+    modifier.clickable(actionRunCallback<SetRingAction>()),
+    description = "Tap for ${RingVolume.TAP_PCT}%",
+)
+
+@Composable
+private fun PhoneTile(
     pct: Int,
-    text: String,
-    icon: String,
-    description: String,
-    modifier: GlanceModifier = GlanceModifier,
+    tone: Gauge.Tone,
+    iconRes: Int,
+    figure: String,
+    label: String,
+    modifier: GlanceModifier,
+    description: String? = null,
 ) {
-    val bar = RemoteViews(LocalContext.current.packageName, R.layout.phone_bar).apply {
-        setViewVisibility(barId, View.VISIBLE)
-        setProgressBar(barId, 100, pct, false)
-        setTextViewText(R.id.pill_text, text)
-        setTextViewText(R.id.pill_icon, icon)
-        setContentDescription(R.id.pill_icon, description)
-    }
-    Box(modifier = modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-        AndroidRemoteViews(bar, GlanceModifier.fillMaxWidth().height(28.dp))
+    Row(
+        modifier = modifier.background(ColorProvider(R.color.tile)).cornerRadius(20.dp).padding(9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            provider = ImageProvider(Gauge.draw(LocalContext.current, pct, tone, iconRes)),
+            contentDescription = description,
+            modifier = GlanceModifier.size(Gauge.SIZE_DP.dp),
+        )
+        Column(modifier = GlanceModifier.padding(start = 9.dp)) {
+            Text(
+                figure,
+                // A word such as Vibrate is wider than a figure.
+                style = TextStyle(color = strong, fontWeight = FontWeight.Bold, fontSize = if (figure.length > 4) 15.sp else 19.sp),
+                maxLines = 1,
+            )
+            Text(label, style = TextStyle(color = quiet, fontSize = 11.sp), maxLines = 1)
+        }
     }
 }
 
@@ -524,31 +547,49 @@ private fun UpdateButton(text: String) {
     }
 }
 
-/** Slim last line, there with or without the rows above it: last check, search, sessions pop-up, settings. */
+/** Last line, there with or without the rows above it: last check, search bar, sessions pop-up, settings. */
 @Composable
 private fun Strip(updated: String?, openApp: Action, roomy: Boolean) {
     Row(
-        modifier = GlanceModifier.fillMaxWidth().height(22.dp),
+        modifier = GlanceModifier.fillMaxWidth().height(STRIP_HEIGHT),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // A narrow widget drops the word, so that the button beside the time always has its room.
-        Row(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-            if (updated != null) Text(
-                if (roomy) "Checked $updated" else updated,
-                style = TextStyle(color = quiet, fontSize = 11.sp),
-                maxLines = 1,
-            )
-            StripIcon(
-                R.drawable.ic_refresh, "Refresh and look for an app update", actionRunCallback<RefreshAction>(),
-                size = 15.dp, width = if (roomy) 34.dp else 26.dp, centered = true,
-            )
-        }
-        val side = if (roomy) 40.dp else 26.dp
-        val search = Intent(LocalContext.current, SearchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        StripIcon(R.drawable.ic_search, "Search in Nova", actionStartActivity(search), width = side)
+        // Only the time, since the refresh button beside it says what it is, and the search bar gets the rest.
+        if (updated != null) Text(updated, style = TextStyle(color = quiet, fontSize = 11.sp), maxLines = 1)
+        StripIcon(
+            R.drawable.ic_refresh, "Refresh and look for an app update", actionRunCallback<RefreshAction>(),
+            size = 15.dp, width = if (roomy) 32.dp else 26.dp, centered = true,
+        )
+        Box(modifier = GlanceModifier.defaultWeight()) { SearchBar(roomy) }
+        val side = if (roomy) 32.dp else 25.dp
         val sessions = Intent(LocalContext.current, SessionsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         StripIcon(R.drawable.ic_menu, "Claude Code sessions", actionStartActivity(sessions), width = side)
         StripIcon(R.drawable.ic_settings, "Open ${LocalContext.current.getString(R.string.app_name)}", openApp, width = side)
+    }
+}
+
+/** Opens Nova's search; all of the bar takes the tap. */
+@Composable
+private fun SearchBar(roomy: Boolean) {
+    val search = Intent(LocalContext.current, SearchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    Row(
+        modifier = GlanceModifier.fillMaxWidth().height(STRIP_HEIGHT).background(barTrack()).cornerRadius(STRIP_HEIGHT / 2)
+            .padding(horizontal = if (roomy) 10.dp else 4.dp).clickable(actionStartActivity(search)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = if (roomy) Alignment.Start else Alignment.CenterHorizontally,
+    ) {
+        Image(
+            provider = ImageProvider(R.drawable.ic_search),
+            contentDescription = "Search in Nova",
+            modifier = GlanceModifier.size(16.dp),
+            colorFilter = ColorFilter.tint(quiet),
+        )
+        if (roomy) Text(
+            "Search",
+            style = TextStyle(color = quiet, fontSize = 13.sp),
+            maxLines = 1,
+            modifier = GlanceModifier.padding(start = 6.dp),
+        )
     }
 }
 
@@ -562,7 +603,7 @@ private fun StripIcon(
     centered: Boolean = false,
 ) {
     Box(
-        modifier = GlanceModifier.size(width = width, height = 22.dp).clickable(onTap),
+        modifier = GlanceModifier.size(width = width, height = STRIP_HEIGHT).clickable(onTap),
         contentAlignment = if (centered) Alignment.Center else Alignment.CenterEnd,
     ) {
         Image(

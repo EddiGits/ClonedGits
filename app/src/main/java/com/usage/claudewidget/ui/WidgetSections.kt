@@ -145,7 +145,7 @@ fun PhoneSection() {
     val storage = remember { Storage.get(context) }
     val changed = redraw()
     var battery by remember { mutableStateOf(storage.batteryBar) }
-    SwitchRow("Live battery bar", battery) {
+    SwitchRow("Live battery", battery) {
         battery = it
         storage.batteryBar = it
         LiveService.sync(context)
@@ -172,7 +172,7 @@ fun PhoneSection() {
 @Composable
 fun SearchSection() {
     val context = LocalContext.current
-    Quiet("The search button on the widget opens Nova's search. Pick it once from Nova's own list.")
+    Quiet("The search bar on the widget opens Nova's search. Pick it once from Nova's own list.")
     OutlinedButton(onClick = {
         context.startActivity(Intent(context, SearchActivity::class.java).setAction(SearchActivity.ACTION_CHOOSE))
     }) { Text("Choose from Nova's list") }
