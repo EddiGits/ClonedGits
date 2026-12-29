@@ -81,6 +81,8 @@ data class WidgetState(
     /** Percents below which those two lines change color. */
     val batteryLow: Int = Battery.DEFAULT_LOW,
     val ringLow: Int = RingVolume.DEFAULT_LOW,
+    /** The last percent of a period in which its time bar is red. */
+    val timeRed: Int = TimeFmt.DEFAULT_RED,
     /** The names of the apps that have a newer version ready to install. */
     val updates: List<String> = emptyList(),
 )
@@ -282,7 +284,7 @@ private fun usageRows(s: WidgetState, width: Dp, openApp: Action): List<@Composa
     return rows.map { row ->
         @Composable {
             ListRow(row.onTap) {
-                if (row.message != null) MessageRow(row.name, row.message) else MeterRow(row, s.mode, room, long)
+                if (row.message != null) MessageRow(row.name, row.message) else MeterRow(row, s.mode, room, long, s.timeRed)
             }
         }
     }
@@ -589,12 +591,11 @@ private fun BarButton(iconRes: Int, contentDescription: String, tint: Boolean, o
 }
 
 /**
- * Name on the left, quiet reset time and bold figure on the right, slim bar underneath. In the
- * time mode the time left is the figure, and the bar fills as the time runs out; both modes together
- * put that bar close under the usage bar.
+ * Name on the left, quiet reset time and bold figure on the right, slim bar underneath. The
+ * mode only picks the bar: how much is used, how much of the time is gone, or both close together.
  */
 @Composable
-private fun MeterRow(row: UsageRow, mode: DisplayMode, room: Float, longReset: Boolean) {
+private fun MeterRow(row: UsageRow, mode: DisplayMode, room: Float, longReset: Boolean, timeRed: Int) {
     val resets = row.resets
     Column(modifier = GlanceModifier.fillMaxWidth()) {
         Row(
@@ -630,36 +631,24 @@ private fun MeterRow(row: UsageRow, mode: DisplayMode, room: Float, longReset: B
                 }
             }
             val soonColor = if (resets?.soon == true) ColorProvider(R.color.reset_soon) else null
-            if (mode == DisplayMode.TIME) {
-                Text(
-                    when {
-                        // A word in place of a figure, like "No credit yet", says more.
-                        resets == null -> if (row.barPct == null) row.value else "No reset date"
-                        resets.text == "now" -> "Resets now"
-                        else -> "${resets.left} left"
-                    },
-                    style = TextStyle(color = soonColor ?: strong, fontWeight = FontWeight.Bold, fontSize = 14.sp),
-                    maxLines = 1,
-                )
-            } else {
-                val reset = when {
-                    // An old figure matters more than when it resets.
-                    row.oldAsOf != null -> "as of ${row.oldAsOf} · "
-                    resets == null -> null
-                    longReset -> if (resets.text == "now") "Resets now · " else "Resets in ${resets.text} · "
-                    textWidth(row, "") <= room -> "${resets.text} · "
-                    else -> null
-                }
-                if (reset != null) {
-                    val color = if (row.oldAsOf != null) ColorProvider(R.color.stale) else soonColor ?: quiet
-                    Text(reset, style = TextStyle(color = color, fontSize = 13.sp), maxLines = 1)
-                }
-                Text(
-                    row.value,
-                    style = TextStyle(color = strong, fontWeight = FontWeight.Bold, fontSize = 14.sp),
-                    maxLines = 1,
-                )
+            val reset = when {
+                // An old figure matters more than when it resets.
+                row.oldAsOf != null -> "as of ${row.oldAsOf} · "
+                // The time bar is missing then, and this says why.
+                resets == null -> if (mode == DisplayMode.TIME && row.barPct != null) "No reset date · " else null
+                longReset -> if (resets.text == "now") "Resets now · " else "Resets in ${resets.text} · "
+                textWidth(row, "") <= room -> "${resets.text} · "
+                else -> null
             }
+            if (reset != null) {
+                val color = if (row.oldAsOf != null) ColorProvider(R.color.stale) else soonColor ?: quiet
+                Text(reset, style = TextStyle(color = color, fontSize = 13.sp), maxLines = 1)
+            }
+            Text(
+                row.value,
+                style = TextStyle(color = strong, fontWeight = FontWeight.Bold, fontSize = 14.sp),
+                maxLines = 1,
+            )
         }
         val gap = if (row.opened == null) 8.dp else 4.dp
         val usage = row.barPct.takeIf { mode != DisplayMode.TIME }
@@ -671,7 +660,7 @@ private fun MeterRow(row: UsageRow, mode: DisplayMode, room: Float, longReset: B
         if (time != null) {
             Spacer(GlanceModifier.height(if (usage != null) 3.dp else gap))
             // In the color of its service, like the usage bar above it, and red near the end.
-            val nearEnd = resets?.leftPct?.let(TimeFmt::isNearEnd) == true
+            val nearEnd = resets?.leftPct?.let { TimeFmt.isNearEnd(it, timeRed) } == true
             PlainBar(time, if (nearEnd) ColorProvider(R.color.bar_nearly_out) else row.color)
         }
     }

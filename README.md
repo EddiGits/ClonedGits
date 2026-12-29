@@ -84,7 +84,7 @@ Tick the channels you want. Drag one by its handle to change the order, which th
 
 ## 🎨 On the widget
 
-- Three modes, set in the app: usage, time left until the reset, or both with one bar close under the other. The time bar fills as the period passes, in the same color, and turns red in its last 10%. A credit whose reset date can't be read says so and has no time bar.
+- Each row shows its reset time and figure. Its bar, picked in the app, shows the usage, the time gone until the reset, or both with one bar close under the other. The time bar fills as the period passes, in the same color, and turns red in its last 10%, or another share set in the app. A credit whose reset date can't be read says so and has no time bar.
 - **Show on the widget** in the app picks which services have rows, and **Rename** gives each its own name.
 - Claude has one weekly row. Its arrow opens separate rows for all models and Fable. ElevenLabs has an arrow for all its credits, when some were carried over. An open arrow shows only that service; closing it brings the others back. A 5-hour row appears only for plans that have that limit.
 - A bar keeps its service's color up to 75% used, then turns yellow, and red from 90%. A reset time turns green in its last day (its last hour for a limit of a few hours).

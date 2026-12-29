@@ -85,7 +85,8 @@ class ClaudeParserTest {
         val day = 86_400_000L
         fun reset(left: Long) = TimeFmt.resetTime(1 + left, 1L, periodMs = 10 * day)!!
         assertEquals(listOf(0, 40, 95, 100), listOf(10 * day, 6 * day, day / 2, 5L).map { reset(it).gonePct })
-        assertEquals(listOf(false, true), listOf(day, day - 1).map { TimeFmt.isNearEnd(reset(it).leftPct!!) })
+        assertEquals(listOf(false, true), listOf(day, day - 1).map { TimeFmt.isNearEnd(reset(it).leftPct!!, 10) })
+        assertEquals(listOf(false, true), listOf(3 * day, 2 * day).map { TimeFmt.isNearEnd(reset(it).leftPct!!, 25) })
         assertNull(TimeFmt.resetTime(day, 1L)!!.gonePct)
     }
 

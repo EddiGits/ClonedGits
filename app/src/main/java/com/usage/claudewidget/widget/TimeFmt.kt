@@ -59,8 +59,11 @@ object TimeFmt {
         )
     }
 
-    /** The last tenth of a period: its bar is red then, and an alert says so if credit is left. */
-    fun isNearEnd(leftPct: Int): Boolean = leftPct < 10
+    /** The last [redPct] percent of a period: its bar is red then, and an alert says so if credit is left. */
+    fun isNearEnd(leftPct: Int, redPct: Int): Boolean = leftPct < redPct
+
+    /** Until the user picks another one. */
+    const val DEFAULT_RED = 10
 
     /** Whether a row's name, e.g. "ChatGPT 5-hour", is that of a limit that lasts a day at most. */
     fun isShortLimit(label: String): Boolean = label.endsWith("-hour") || label.endsWith("daily")

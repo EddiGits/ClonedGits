@@ -13,7 +13,7 @@ class EndAlertsTest {
     private fun ending(left: Long, used: Float? = 20f, period: Long = 30 * day, number: String? = "1.6M") =
         Ending("x", "ElevenLabs", used, number, now + left, period)
 
-    private fun due(e: Ending, alerted: Map<String, Long> = emptyMap()) = EndAlerts.due(listOf(e), alerted, now).size
+    private fun due(e: Ending, alerted: Map<String, Long> = emptyMap(), red: Int = 10) = EndAlerts.due(listOf(e), alerted, now, red).size
 
     @Test fun comesInTheLastTenthWhileCreditIsLeft() {
         assertEquals(0, due(ending(3 * day)))
@@ -25,6 +25,8 @@ class EndAlertsTest {
         assertEquals(1, due(ending(16 * hour, period = 7 * day)))
         assertEquals(0, due(ending(10 * 60_000L, period = 5 * hour)))
         assertEquals(0, due(ending(day, period = 0L)))
+        assertEquals(1, due(ending(5 * day), red = 20))
+        assertEquals(0, due(ending(2 * day), red = 5))
     }
 
     @Test fun comesOncePerPeriod() {

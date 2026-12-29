@@ -140,6 +140,7 @@ private object StateReader {
             anyService = shown.any { it.isConnected(s) } || !claude,
             batteryLow = s.batteryLow,
             ringLow = s.ringLow,
+            timeRed = s.timeRed,
             showClaude = claude,
             claudeName = s.rowName(CLAUDE) ?: "Claude",
             mode = s.displayMode,

@@ -251,7 +251,7 @@ class WidgetPreviewTest {
         draw("battery-low", channels.copy(battery = Battery(8, charging = false), ring = RingVolume(0, RingVolume.Mode.SILENT), updates = listOf("Recipes", "Notes")), 300, 480, "8%", "Silent")
     @Test fun drawTimeMode() = draw(
         "mode-time", full.copy(fiveHourPct = null, mode = DisplayMode.TIME, claudeName = "Mine"), 300, 480,
-        "Mine weekly", "4d 6h left", "12d 3h left",
+        "Mine weekly", "Resets in 4d · ", "58%", "Resets in 12d · ", "16%",
     )
     @Test fun drawBothModes() = draw(
         "mode-both", full.copy(fiveHourPct = null, mode = DisplayMode.BOTH), 300, 480,

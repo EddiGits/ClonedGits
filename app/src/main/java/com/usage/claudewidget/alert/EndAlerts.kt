@@ -46,7 +46,7 @@ object EndAlerts {
         val s = Storage.get(app)
         if (!s.endAlerts) return
         val now = System.currentTimeMillis()
-        val due = due(endings(s), s.alertedEnds, now)
+        val due = due(endings(s), s.alertedEnds, now, s.timeRed)
         if (due.isEmpty()) return
         val open = EndAlertActivity.intent(app, due, now)
         when {
@@ -67,12 +67,12 @@ object EndAlerts {
         s.alertedEnds = s.alertedEnds + ends
     }
 
-    /** In the last tenth of its period, with something left, and not told yet for this period. */
-    fun due(endings: List<Ending>, alerted: Map<String, Long>, now: Long): List<Ending> = endings.filter { e ->
+    /** In the last [redPct] percent of its period, with something left, and not told yet for this period. */
+    fun due(endings: List<Ending>, alerted: Map<String, Long>, now: Long, redPct: Int): List<Ending> = endings.filter { e ->
         val left = e.resetsAt - now
         // A limit of a few hours ends many times a day; nobody wants to hear of each.
         e.periodMs > DAY_MS && left > 0 &&
-            TimeFmt.isNearEnd((left * 100 / e.periodMs).toInt()) &&
+            TimeFmt.isNearEnd((left * 100 / e.periodMs).toInt(), redPct) &&
             e.usedPct != null && e.usedPct < 99.5f &&
             // The time a service gives for the same end can move a little.
             alerted[e.id].let { it == null || e.resetsAt - it > e.periodMs / 2 }

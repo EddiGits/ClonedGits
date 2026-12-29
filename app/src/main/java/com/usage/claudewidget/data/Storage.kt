@@ -8,6 +8,7 @@ import com.usage.claudewidget.services.ServiceSnapshot
 import com.usage.claudewidget.widget.Battery
 import com.usage.claudewidget.widget.DisplayMode
 import com.usage.claudewidget.widget.RingVolume
+import com.usage.claudewidget.widget.TimeFmt
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -122,6 +123,11 @@ class Storage private constructor(
     var ringLow: Int
         get() = snapshot.getInt("ring_low", RingVolume.DEFAULT_LOW)
         set(v) = snapshot.edit().putInt("ring_low", v).apply()
+
+    /** The time bars turn red, and the alert comes, in this last percent of the period. */
+    var timeRed: Int
+        get() = snapshot.getInt("time_red", TimeFmt.DEFAULT_RED)
+        set(v) = snapshot.edit().putInt("time_red", v).apply()
 
     /** A pop-up when credit is left and its time is nearly over. */
     var endAlerts: Boolean

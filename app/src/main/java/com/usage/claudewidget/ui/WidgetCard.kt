@@ -49,11 +49,11 @@ fun WidgetCard(version: Int) {
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("Each row shows", style = MaterialTheme.typography.titleMedium)
+            Text("The bar shows", style = MaterialTheme.typography.titleMedium)
             var mode by remember { mutableStateOf(storage.displayMode) }
             listOf(
                 DisplayMode.USAGE to "Usage",
-                DisplayMode.TIME to "Time left until the reset",
+                DisplayMode.TIME to "Time gone until the reset",
                 DisplayMode.BOTH to "Both, one bar under the other",
             ).forEach { (value, title) ->
                 fun choose() {
@@ -68,6 +68,11 @@ fun WidgetCard(version: Int) {
                     RadioButton(selected = mode == value, onClick = { choose() })
                     Text(title)
                 }
+            }
+
+            LimitSlider("Time bars turn red in the last", storage.timeRed, max = 50) {
+                storage.timeRed = it
+                changed()
             }
 
             Text(
@@ -167,14 +172,14 @@ fun WidgetCard(version: Int) {
 
 /** Saves when the finger lifts, so the widget isn't drawn for every step on the way. */
 @Composable
-private fun LimitSlider(text: String, value: Int, onChange: (Int) -> Unit) {
+private fun LimitSlider(text: String, value: Int, max: Int = 99, onChange: (Int) -> Unit) {
     var now by remember { mutableIntStateOf(value) }
     Text("$text $now%", style = MaterialTheme.typography.bodyMedium)
     Slider(
         value = now.toFloat(),
         onValueChange = { now = it.roundToInt() },
         onValueChangeFinished = { onChange(now) },
-        valueRange = 1f..99f,
+        valueRange = 1f..max.toFloat(),
     )
 }
 
