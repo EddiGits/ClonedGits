@@ -1,10 +1,12 @@
 package com.usage.claudewidget
 
+import android.appwidget.AppWidgetHostView
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
-import android.widget.FrameLayout
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
@@ -29,7 +31,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** Draws the real widget with sample figures into app/build/preview. */
+/**
+ * Draws the real widget with sample figures into app/build/preview, and checks that its rows are
+ * there. It goes through an [AppWidgetHostView], as on a home screen: Android fills a widget's
+ * list only inside one, and leaves it blank in any other parent.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
@@ -75,20 +81,20 @@ class WidgetPreviewTest {
 
     private val mixed = full.copy(needsLogin = true, hasData = false, extras = emptyList())
 
-    @Test fun drawWide() = draw("wide", full, 340, 400)
-    @Test fun drawNarrow() = draw("narrow", full, 220, 380)
-    @Test fun drawShort() = draw("short", full, 340, 200)
-    @Test fun drawNotConnected() = draw("not-connected", notConnected, 340, 300)
-    @Test fun drawWithoutClaude() = draw("without-claude", mixed, 340, 300)
-    @Test fun drawTiny() = draw("tiny", full, 80, 80)
-    @Test @Config(sdk = [34], qualifiers = "+night") fun drawNight() = draw("wide-night", full, 340, 400)
+    @Test fun drawWide() = draw("wide", full, 340, 400, "5H", "1W", "Fable only", "ChatGPT 5H", "ChatGPT 1W", "Manus", "ElevenLabs", "84,200 left")
+    @Test fun drawNarrow() = draw("narrow", full, 220, 380, "5H", "ChatGPT 5H", "ElevenLabs")
+    @Test fun drawShort() = draw("short", full, 340, 200, "5H", "1W")
+    @Test fun drawNotConnected() = draw("not-connected", notConnected, 340, 300, "Fable only", "Manus", "tap to connect")
+    @Test fun drawWithoutClaude() = draw("without-claude", mixed, 340, 300, "Claude", "tap to sign in", "ChatGPT 5H")
+    @Test fun drawTiny() = draw("tiny", full, 80, 80, "5H", "31%")
+    @Test @Config(sdk = [34], qualifiers = "+night") fun drawNight() = draw("wide-night", full, 340, 400, "ElevenLabs")
 
-    private fun draw(name: String, state: WidgetState, w: Int, h: Int) = runBlocking {
+    private fun draw(name: String, state: WidgetState, w: Int, h: Int, vararg expected: String) = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.resources.displayMetrics.density = SCALE
         context.resources.displayMetrics.scaledDensity = SCALE
         val remote = Preview(state).compose(context, size = DpSize(w.dp, h.dp))
-        val view = remote.apply(context, FrameLayout(context))
+        val view = AppWidgetHostView(context).apply { updateAppWidget(remote) }
         val pw = (w * SCALE).toInt()
         val ph = (h * SCALE).toInt()
         repeat(2) { // the list fills itself in on the second pass
@@ -103,7 +109,14 @@ class WidgetPreviewTest {
         view.draw(Canvas(bitmap))
         val out = File("build/preview").apply { mkdirs() }.resolve("$name.png")
         out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        assertTrue(out.length() > 0)
+        val shown = texts(view)
+        expected.forEach { assertTrue("$name: \"$it\" is missing from $shown", it in shown) }
+    }
+
+    private fun texts(view: View): List<String> = when (view) {
+        is TextView -> listOf(view.text.toString())
+        is ViewGroup -> (0 until view.childCount).flatMap { texts(view.getChildAt(it)) }
+        else -> emptyList()
     }
 
     private companion object { const val SCALE = 3f }
