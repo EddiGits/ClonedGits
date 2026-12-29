@@ -1,11 +1,15 @@
 package com.usage.claudewidget
 
+import android.app.Activity
 import android.appwidget.AppWidgetHostView
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -27,9 +31,11 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLog
 import java.io.File
 
 /**
@@ -104,9 +110,13 @@ class WidgetPreviewTest {
         context.resources.displayMetrics.density = SCALE
         context.resources.displayMetrics.scaledDensity = SCALE
         val remote = Preview(state).compose(context, size = DpSize(w.dp, h.dp))
-        val view = AppWidgetHostView(context).apply { updateAppWidget(remote) }
         val pw = (w * SCALE).toInt()
         val ph = (h * SCALE).toInt()
+        // On a real screen from the start, as a launcher has it.
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val view = AppWidgetHostView(context)
+        activity.setContentView(view, FrameLayout.LayoutParams(pw, ph))
+        view.updateAppWidget(remote)
         repeat(2) { // the list fills itself in on the second pass
             view.measure(
                 View.MeasureSpec.makeMeasureSpec(pw, View.MeasureSpec.EXACTLY),
@@ -120,8 +130,24 @@ class WidgetPreviewTest {
         val out = File("build/preview").apply { mkdirs() }.resolve("$name.png")
         out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val shown = texts(view)
-        expected.forEach { assertTrue("$name: \"$it\" is missing from $shown", it in shown) }
+        val missing = expected.filter { it !in shown }
+        assertTrue("$name: $missing missing from $shown\n${lists(view)}\n${widgetLog()}", missing.isEmpty())
     }
+
+    /** What became of the list, for when its rows are missing. */
+    private fun lists(view: View): List<String> = when (view) {
+        is AdapterView<*> -> listOf(
+            "${view.javaClass.simpleName} ${view.width}x${view.height} adapter=${view.adapter?.javaClass?.name} " +
+                "count=${view.adapter?.count} children=${view.childCount}"
+        )
+        is ViewGroup -> (0 until view.childCount).flatMap { lists(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    private fun widgetLog(): String = ShadowLog.getLogs()
+        .filter { it.type >= Log.WARN }
+        .takeLast(12)
+        .joinToString("\n") { "${it.tag}: ${it.msg} ${it.throwable ?: ""}" }
 
     private fun texts(view: View): List<String> = when (view) {
         is TextView -> listOf(view.text.toString())
