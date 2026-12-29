@@ -16,6 +16,7 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.provideContent
 import androidx.test.core.app.ApplicationProvider
+import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.widget.ExtraMeter
 import com.usage.claudewidget.widget.ServiceMeter
@@ -79,8 +80,17 @@ class WidgetPreviewTest {
         anyService = false,
     )
 
+    private val channels = full.copy(
+        fiveHourPct = null,
+        channels = listOf("Home", "Projects", "Research", "Website", "Budget").map {
+            ChannelLink(it, "https://claude.ai/messages/example")
+        },
+    )
+
     private val mixed = full.copy(needsLogin = true, hasData = false, extras = emptyList())
 
+    @Test fun drawChannels() = draw("channels", channels, 340, 440, "Home", "Budget", "1W", "ElevenLabs")
+    @Test fun drawChannelsSmall() = draw("channels-small", channels, 340, 200, "Home", "1W")
     @Test fun drawWide() = draw("wide", full, 340, 400, "5H", "1W", "Fable only", "ChatGPT 5H", "ChatGPT 1W", "Manus", "ElevenLabs", "84,200 left")
     @Test fun drawNarrow() = draw("narrow", full, 220, 380, "5H", "ChatGPT 5H", "ElevenLabs")
     @Test fun drawShort() = draw("short", full, 340, 200, "5H", "1W")

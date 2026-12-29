@@ -62,6 +62,11 @@ class Storage private constructor(
         snapshot.edit().remove("svc_$id").remove("svc_${id}_auth").apply()
     }
 
+    /** Channel shortcuts, kept as the pasted lines. Encrypted, since the addresses are private. */
+    var channels: List<ChannelLink>
+        get() = ChannelLinks.parse(secure.getString("channels", null).orEmpty()).links
+        set(v) = secure.edit().putString("channels", ChannelLinks.format(v)).apply()
+
     // ---- usage snapshot (plain, read by the widget) ----
     var fiveHourUtil: Float
         get() = snapshot.getFloat("fh_util", -1f)
@@ -92,12 +97,12 @@ class Storage private constructor(
         get() = AuthState.entries.getOrElse(snapshot.getInt("auth_state", 0)) { AuthState.OK }
         set(v) = snapshot.edit().putInt("auth_state", v.ordinal).apply()
 
-    val hasSnapshot: Boolean get() = fiveHourUtil >= 0f
+    val hasSnapshot: Boolean get() = sevenDayUtil >= 0f
 
     fun saveSnapshot(s: UsageSnapshot) {
         snapshot.edit()
-            .putFloat("fh_util", s.fiveHour.utilization)
-            .putLong("fh_reset", s.fiveHour.resetsAtEpochMs)
+            .putFloat("fh_util", s.fiveHour?.utilization ?: -1f)
+            .putLong("fh_reset", s.fiveHour?.resetsAtEpochMs ?: 0L)
             .putFloat("wk_util", s.sevenDay.utilization)
             .putLong("wk_reset", s.sevenDay.resetsAtEpochMs)
             .putLong("fetched_at", s.fetchedAtEpochMs)

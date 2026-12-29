@@ -3,6 +3,7 @@ package com.usage.claudewidget.widget
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -36,14 +37,18 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.glance.LocalContext
 import android.content.Intent
+import android.net.Uri
 import com.usage.claudewidget.R
+import com.usage.claudewidget.data.ChannelLink
+import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.ui.MainActivity
 
 /** Immutable view state handed to the composable; assembled from Storage on each render. */
 data class WidgetState(
     val needsLogin: Boolean,
     val hasData: Boolean,
-    val fiveHourPct: Int,
+    /** Null on plans without a 5-hour limit. */
+    val fiveHourPct: Int?,
     val fiveHourResets: String,
     val sevenDayPct: Int,
     val sevenDayResets: String,
@@ -52,6 +57,7 @@ data class WidgetState(
     val services: List<ServiceRows> = emptyList(),
     /** At least one of [services] is connected, so there's more to show than Claude. */
     val anyService: Boolean = false,
+    val channels: List<ChannelLink> = emptyList(),
 )
 
 /** One other service (ChatGPT, Manus, ...): its rows, or a [message] in their place. */
@@ -133,14 +139,22 @@ fun UsageWidgetContent(state: WidgetState) {
             signInOnly -> SignInPrompt(compact)
             !state.hasData && !state.anyService -> Loading(compact)
             compact -> if (state.hasData) CompactLayout(state) else Loading(compact)
-            else -> FullLayout(state, size.width)
+            else -> FullLayout(state, size.width, size.height)
         }
         if (state.stale && !signInOnly) StaleDot()
     }
 }
 
 @Composable
-private fun FullLayout(s: WidgetState, width: Dp) {
+private fun FullLayout(s: WidgetState, width: Dp, height: Dp) {
+    val channelRows = ChannelLinks.rows(s.channels, width.value - 24f)
+    // Rows that don't fit above the buttons go to the end of the list, so none is lost.
+    val pinned = when {
+        height >= 360.dp -> 3
+        height >= 260.dp -> 2
+        height >= 170.dp -> 1
+        else -> 0
+    }
     val refresh = actionRunCallback<RefreshAction>()
     val openApp = actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))
     Column(modifier = GlanceModifier.fillMaxSize()) {
@@ -162,7 +176,9 @@ private fun FullLayout(s: WidgetState, width: Dp) {
                 s.needsLogin -> item { ListRow(openApp) { MessageRow("Claude", "tap to sign in") } }
                 !s.hasData -> item { ListRow(refresh) { MessageRow("Claude", "waiting for first update") } }
                 else -> {
-                    item { ListRow(refresh) { MeterRow("5H", "${s.fiveHourPct}%", s.fiveHourPct, "resets in ${s.fiveHourResets}") } }
+                    if (s.fiveHourPct != null) {
+                        item { ListRow(refresh) { MeterRow("5H", "${s.fiveHourPct}%", s.fiveHourPct, "resets in ${s.fiveHourResets}") } }
+                    }
                     item { ListRow(refresh) { MeterRow("1W", "${s.sevenDayPct}%", s.sevenDayPct, "resets in ${s.sevenDayResets}") } }
                     // Extra bars deep-link to the Claude app's Usage screen.
                     items(s.extras) { e ->
@@ -190,9 +206,49 @@ private fun FullLayout(s: WidgetState, width: Dp) {
                     }
                 }
             }
+            items(channelRows.drop(pinned)) { ChannelListItem(it) }
+        }
+        // Padding, not spacers: Glance drops everything after a column's tenth child.
+        channelRows.take(pinned).forEach {
+            Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp)) { ChannelRow(it) }
         }
         Spacer(GlanceModifier.height(6.dp))
         ShortcutRow()
+    }
+}
+
+@Composable
+private fun ChannelListItem(row: List<ChannelLink>) {
+    Box(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 6.dp)) { ChannelRow(row) }
+}
+
+/** Opens channels in the app that handles their address, or else the browser. */
+@Composable
+private fun ChannelRow(row: List<ChannelLink>) {
+    // A Glance row holds ten children, so each chip carries its own gap.
+    Row(modifier = GlanceModifier.fillMaxWidth()) {
+        row.forEach { channel ->
+            Box(modifier = GlanceModifier.padding(end = ChannelLinks.CHIP_GAP_DP.dp)) {
+                Box(
+                    modifier = GlanceModifier
+                        .background(barTrack())
+                        .cornerRadius(13.dp)
+                        .padding(horizontal = ChannelLinks.CHIP_PADDING_DP.dp, vertical = 5.dp)
+                        .clickable(
+                            actionStartActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(channel.url))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        ),
+                ) {
+                    Text(
+                        channel.name,
+                        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -312,8 +368,10 @@ private fun CompactLayout(s: WidgetState) {
     Column(modifier = GlanceModifier.fillMaxSize()) {
         Lobster(16.dp)
         Spacer(GlanceModifier.height(6.dp))
-        CompactMeter("5H", s.fiveHourPct)
-        Spacer(GlanceModifier.height(6.dp))
+        if (s.fiveHourPct != null) {
+            CompactMeter("5H", s.fiveHourPct)
+            Spacer(GlanceModifier.height(6.dp))
+        }
         CompactMeter("1W", s.sevenDayPct)
     }
 }

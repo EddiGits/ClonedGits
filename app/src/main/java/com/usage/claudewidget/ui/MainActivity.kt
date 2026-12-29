@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -71,6 +72,7 @@ private fun SetupScreen() {
 
     Column(
         modifier = Modifier.fillMaxSize()
+            .safeDrawingPadding() // clear of the system bars and the keyboard
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -87,6 +89,8 @@ private fun SetupScreen() {
             ServiceCard(service, version, onChanged = { version++ })
         }
 
+        ChannelsCard()
+
         OutlinedButton(onClick = {
             scope.launch {
                 debug = "Fetching…"
@@ -94,7 +98,7 @@ private fun SetupScreen() {
                     is FetchResult.Success -> {
                         UsageWidget.updateAll(context)
                         buildString {
-                            append("5H: ${r.snapshot.fiveHour.utilization}%   ")
+                            r.snapshot.fiveHour?.let { append("5H: ${it.utilization}%   ") }
                             append("1W: ${r.snapshot.sevenDay.utilization}%")
                             r.snapshot.extras.forEach {
                                 append("\n${it.label}: ${it.window.utilization}%")
@@ -135,8 +139,9 @@ private fun describe(s: Storage): String = buildString {
     append(if (s.isLoggedIn) "Signed in ✓" else "Not signed in")
     append("\norg: ").append(s.orgId ?: "-")
     if (s.hasSnapshot) {
-        append("\nlast: 5H ").append(s.fiveHourUtil.toInt()).append("%  1W ")
-            .append(s.sevenDayUtil.toInt()).append("%")
+        append("\nlast:")
+        if (s.fiveHourUtil >= 0f) append(" 5H ").append(s.fiveHourUtil.toInt()).append("% ")
+        append(" 1W ").append(s.sevenDayUtil.toInt()).append("%")
     }
 }
 

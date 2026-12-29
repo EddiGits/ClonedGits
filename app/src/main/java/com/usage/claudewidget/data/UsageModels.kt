@@ -37,7 +37,8 @@ data class LabeledWindow(
 
 /** Parsed snapshot of the /usage endpoint. */
 data class UsageSnapshot(
-    val fiveHour: Window,
+    /** Null on plans without a 5-hour limit; the endpoint then sends "five_hour": null. */
+    val fiveHour: Window?,
     val sevenDay: Window,
     val extras: List<LabeledWindow>,
     val fetchedAtEpochMs: Long,
@@ -86,7 +87,7 @@ data class UsageSnapshot(
             }.orEmpty()
             val extras = (topLevelExtras + limitExtras).distinctBy { it.label }
             return UsageSnapshot(
-                fiveHour = root.getJSONObject("five_hour").toWindow(),
+                fiveHour = root.optJSONObject("five_hour")?.toWindow(),
                 sevenDay = root.getJSONObject("seven_day").toWindow(),
                 extras = extras,
                 fetchedAtEpochMs = now,

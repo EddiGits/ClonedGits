@@ -29,7 +29,9 @@
         <activity
             android:name=".auth.LoginActivity"
             android:exported="false"
-            android:label="@string/sign_in" />
+            android:label="@string/sign_in"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize" />
 
         <receiver
             android:name=".widget.UsageWidgetReceiver"

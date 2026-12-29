@@ -27,8 +27,7 @@ object ChatGptService : UsageService {
     override val barColorRes = R.color.bar_chatgpt
     override val usageUrl = "https://chatgpt.com/settings/usage"
     override val connect = Connect.WebLogin(
-        hint = "Sign in with your email. Google blocks its own button inside apps, " +
-            "so if you use Google, type that address and use the emailed code.",
+        hint = "If Google says this browser isn't secure, go back and sign in with your email instead.",
     )
 
     const val BASE = "https://chatgpt.com"
@@ -45,6 +44,10 @@ object ChatGptService : UsageService {
         val storage = Storage.get(context)
         storage.clearService(id)
         storage.clearService(ACCOUNT)
+        clearCookies()
+    }
+
+    fun clearCookies() {
         val cm = CookieManager.getInstance()
         cm.getCookie(BASE).orEmpty().split(';').map { it.substringBefore('=').trim() }
             .filter { it.isNotEmpty() }

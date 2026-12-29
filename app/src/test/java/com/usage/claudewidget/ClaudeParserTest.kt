@@ -2,6 +2,7 @@ package com.usage.claudewidget
 
 import com.usage.claudewidget.data.UsageSnapshot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Guards the Claude and Fable rows while other services are added beside them. */
@@ -16,8 +17,17 @@ class ClaudeParserTest {
                  {"kind":"weekly_scoped","percent":74,"resets_at":"2027-01-02T12:00:00+00:00",
                   "scope":{"model":{"id":null,"displayName":"Fable"},"surface":null}}]}""", 0L,
         )
-        assertEquals(31f, s.fiveHour.utilization, 0f)
+        assertEquals(31f, s.fiveHour!!.utilization, 0f)
         assertEquals(58f, s.sevenDay.utilization, 0f)
         assertEquals(listOf("Fable only" to 74f), s.extras.map { it.label to it.window.utilization })
+    }
+
+    @Test fun planWithoutFiveHourLimit() {
+        val week = """"seven_day":{"utilization":58.0,"resets_at":"2027-01-02T12:00:00+00:00"}"""
+        listOf("""{"five_hour":null,$week}""", "{$week}").forEach {
+            val s = UsageSnapshot.parse(it, 0L)
+            assertNull(s.fiveHour)
+            assertEquals(58f, s.sevenDay.utilization, 0f)
+        }
     }
 }

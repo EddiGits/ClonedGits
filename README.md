@@ -70,6 +70,12 @@ ChatGPT, Manus and ElevenLabs sit under the Claude rows. Connect each one in the
 
 ChatGPT publishes no counter for ordinary quick chat messages, so the widget can't show one. Keys and tokens are stored encrypted, like the Claude session, and are sent only to the service they belong to.
 
+## 💬 Channel buttons
+
+In the app, paste your Claude Duet channels, one to a line, as `Name | https://claude.ai/messages/…`. Each becomes a button above the four at the bottom of the widget. The list is stored only on the phone. Short names keep them on one or two rows.
+
+## 🧩 Adding a service
+
 To add a service, implement `UsageService`, add its parser to `ServiceParsers`, and list it in `Services.ALL`.
 
 ## 🛠 How it works

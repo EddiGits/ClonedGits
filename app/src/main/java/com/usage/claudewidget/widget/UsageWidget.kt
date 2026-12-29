@@ -20,10 +20,7 @@ class UsageWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(
         setOf(
             DpSize(60.dp, 60.dp),    // Compact (~1x1)
-            DpSize(180.dp, 110.dp),  // Full
-            DpSize(260.dp, 110.dp),  // Full, room for "resets in" after a percentage
-            DpSize(320.dp, 110.dp),  // Full, room for it after a credit figure too
-        )
+        ) + FULL_WIDTHS.flatMap { w -> FULL_HEIGHTS.map { h -> DpSize(w.dp, h.dp) } }
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -61,11 +58,12 @@ class UsageWidget : GlanceAppWidget() {
             )
         }
         return WidgetState(
+            channels = s.channels,
             services = services,
             anyService = Services.ALL.any { it.isConnected(s) },
             needsLogin = !s.isLoggedIn || s.authState == AuthState.NEEDS_LOGIN,
             hasData = s.hasSnapshot,
-            fiveHourPct = s.fiveHourUtil.coerceAtLeast(0f).roundToInt(),
+            fiveHourPct = s.fiveHourUtil.takeIf { it >= 0f }?.roundToInt(),
             fiveHourResets = TimeFmt.resetsIn(s.fiveHourReset, now),
             sevenDayPct = s.sevenDayUtil.coerceAtLeast(0f).roundToInt(),
             sevenDayResets = TimeFmt.resetsIn(s.sevenDayReset, now),
@@ -81,6 +79,11 @@ class UsageWidget : GlanceAppWidget() {
     }
 
     companion object {
+        // Wider: room for "resets in" after a percentage, then after a credit figure too.
+        private val FULL_WIDTHS = listOf(180, 260, 320)
+        // Taller: room to keep more channel rows in view.
+        private val FULL_HEIGHTS = listOf(110, 170, 260, 360)
+
         suspend fun updateAll(context: Context) = UsageWidget().updateAll(context)
     }
 }
