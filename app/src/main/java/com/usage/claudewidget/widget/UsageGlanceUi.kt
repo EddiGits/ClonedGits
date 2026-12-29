@@ -59,6 +59,9 @@ data class WidgetState(
     val channels: List<ChannelLink> = emptyList(),
     /** When the figures were fetched, ready to show; null before the first fetch. */
     val updated: String? = null,
+    /** Like [ServiceRows.oldAsOf], for Claude's rows. */
+    val claudeOldAsOf: String? = null,
+    val bottomBar: Boolean = true,
 )
 
 /** One other service (ChatGPT, Manus, ...): its rows, or a [message] in their place. */
@@ -68,7 +71,8 @@ data class ServiceRows(
     val url: String,
     val message: String?,
     val meters: List<ServiceMeter>,
-    val stale: Boolean,
+    /** Set when the figures are old: when they were fetched, ready to show. */
+    val oldAsOf: String? = null,
 )
 
 data class ServiceMeter(
@@ -87,7 +91,7 @@ data class ExtraMeter(
 
 private val EDGE = 16.dp
 private val COMPACT_MAX_WIDTH = 130.dp
-private val WIDE_MIN_WIDTH = 260.dp
+private val WIDE_MIN_WIDTH = 280.dp
 private val FULL_TEXT_MIN_WIDTH = 340.dp
 
 /**
@@ -117,8 +121,9 @@ private val background = ColorProvider(R.color.widget_background)
 private val strong = ColorProvider(R.color.widget_text)
 private val quiet = ColorProvider(R.color.widget_text_quiet)
 
+/** [scrolls] is false only for drawing pictures in tests, where Android leaves widget lists empty. */
 @Composable
-fun UsageWidgetContent(state: WidgetState) {
+fun UsageWidgetContent(state: WidgetState, scrolls: Boolean = true) {
     val size = LocalSize.current
     val compact = size.width < COMPACT_MAX_WIDTH
     val context = LocalContext.current
@@ -144,15 +149,15 @@ fun UsageWidgetContent(state: WidgetState) {
             signInOnly -> SignInPrompt(compact)
             !state.hasData && !state.anyService -> Loading(compact)
             compact -> if (state.hasData) CompactLayout(state) else Loading(compact)
-            else -> FullLayout(state, size.width, size.height)
+            else -> FullLayout(state, size.width, size.height, scrolls)
         }
-        // The Full layout colors its "Updated" time instead.
+        // In the Full layout each row with old figures says so itself.
         if (state.stale && compact && !signInOnly) StaleDot()
     }
 }
 
 @Composable
-private fun FullLayout(s: WidgetState, width: Dp, height: Dp) {
+private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) {
     val channelRows = ChannelLinks.rows(s.channels, width.value - EDGE.value * 2)
     // Rows that don't fit above the buttons go to the end of the list, so none is lost.
     val pinned = when {
@@ -164,94 +169,89 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp) {
     val refresh = actionRunCallback<RefreshAction>()
     val openApp = actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))
     Column(modifier = GlanceModifier.fillMaxSize()) {
-        Header(s, width, refresh, openApp)
-        Spacer(GlanceModifier.height(12.dp))
-        // A list, so a small widget scrolls instead of cutting services off.
-        LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-            when {
-                s.needsLogin -> item { ListRow(openApp) { MessageRow("Claude", "Tap to sign in") } }
-                !s.hasData -> item { ListRow(refresh) { MessageRow("Claude", "Waiting for first update") } }
-                else -> {
-                    val weekly = if (width >= FULL_TEXT_MIN_WIDTH) "Claude weekly" else "Claude"
-                    if (s.fiveHourPct != null) {
-                        item {
-                            ListRow(refresh) {
-                                MeterRow("Claude 5-hour", "${s.fiveHourPct}%", s.fiveHourPct, s.fiveHourResets, width)
-                            }
-                        }
-                    }
-                    item {
-                        ListRow(refresh) {
-                            MeterRow("$weekly · All models", "${s.sevenDayPct}%", s.sevenDayPct, s.sevenDayResets, width)
-                        }
-                    }
-                    // Extra bars deep-link to the Claude app's Usage screen.
-                    items(s.extras) { e ->
-                        ListRow(actionRunCallback<OpenClaudeUsageAction>()) {
-                            MeterRow("$weekly · ${e.label.removeSuffix(" only")}", "${e.pct}%", e.pct, e.resets, width)
-                        }
-                    }
-                }
+        val rows = usageRows(s, width, refresh, openApp) +
+            channelRows.drop(pinned).map { row -> @Composable { ChannelListItem(row) } }
+        if (scrolls) {
+            // A list, so a small widget scrolls instead of cutting services off.
+            LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                items(rows) { row -> row() }
             }
-            s.services.forEach { service ->
-                if (service.message != null) {
-                    item { ListRow(openApp) { MessageRow(service.title, service.message) } }
-                } else {
-                    items(service.meters) { m ->
-                        ListRow(
-                            actionRunCallback<OpenServiceAction>(
-                                actionParametersOf(OpenServiceAction.URL to service.url)
-                            )
-                        ) {
-                            MeterRow(m.label, m.value, m.barPct, m.resets, width, ColorProvider(service.barColorRes))
-                        }
-                    }
-                }
+        } else {
+            Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                rows.forEach { row -> row() }
             }
-            items(channelRows.drop(pinned)) { ChannelListItem(it) }
         }
         // Padding, not spacers: Glance drops everything after a column's tenth child.
         channelRows.take(pinned).forEach {
             Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp)) { ChannelRow(it) }
         }
-        Spacer(GlanceModifier.height(8.dp))
-        ShortcutRow()
-    }
-}
-
-/** Name on the left; when the figures were fetched, refresh, and the way into the app on the right. */
-@Composable
-private fun Header(s: WidgetState, width: Dp, refresh: Action, openApp: Action) {
-    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Lobster(22.dp)
-        Spacer(GlanceModifier.width(6.dp))
-        Text(
-            "AI Usage",
-            style = TextStyle(color = strong, fontWeight = FontWeight.Medium, fontSize = 16.sp),
-            modifier = GlanceModifier.defaultWeight(),
-            maxLines = 1,
-        )
-        if (s.updated != null && width >= WIDE_MIN_WIDTH) {
-            Text(
-                "Updated ${s.updated}",
-                style = TextStyle(color = if (s.stale) ColorProvider(R.color.stale) else quiet, fontSize = 12.sp),
-                maxLines = 1,
-            )
+        if (s.bottomBar) {
+            Spacer(GlanceModifier.height(8.dp))
+            BottomBar(s.updated.takeIf { width >= WIDE_MIN_WIDTH }, openApp)
         }
-        HeaderButton(R.drawable.ic_refresh, "Refresh", refresh)
-        HeaderButton(R.drawable.ic_settings, "Open AI Usage", openApp)
     }
 }
 
-@Composable
-private fun HeaderButton(iconRes: Int, contentDescription: String, onTap: Action) {
-    Box(modifier = GlanceModifier.padding(horizontal = 6.dp, vertical = 4.dp).clickable(onTap)) {
-        Image(
-            provider = ImageProvider(iconRes),
-            contentDescription = contentDescription,
-            modifier = GlanceModifier.size(20.dp),
-            colorFilter = ColorFilter.tint(quiet),
-        )
+/** Claude's rows, then those of every other service, each with its own tap action. */
+private fun usageRows(
+    s: WidgetState,
+    width: Dp,
+    refresh: Action,
+    openApp: Action,
+): List<@Composable () -> Unit> = buildList {
+    // Without the bottom bar's gear, the rows are the way into the app.
+    fun tap(own: Action) = if (s.bottomBar) own else openApp
+    when {
+        s.needsLogin -> add { ListRow(openApp) { MessageRow("Claude", "Tap to sign in") } }
+        !s.hasData -> add { ListRow(tap(refresh)) { MessageRow("Claude", "Waiting for first update") } }
+        else -> {
+            val weekly = if (width >= FULL_TEXT_MIN_WIDTH) "Claude weekly" else "Claude"
+            s.fiveHourPct?.let { pct ->
+                add {
+                    ListRow(tap(refresh)) {
+                        MeterRow("Claude 5-hour", "$pct%", pct, s.fiveHourResets, s.claudeOldAsOf, width)
+                    }
+                }
+            }
+            add {
+                ListRow(tap(refresh)) {
+                    MeterRow(
+                        "$weekly · All models", "${s.sevenDayPct}%", s.sevenDayPct, s.sevenDayResets,
+                        s.claudeOldAsOf, width,
+                    )
+                }
+            }
+            // Model rows deep-link to the Claude app's Usage screen.
+            s.extras.forEach { e ->
+                add {
+                    ListRow(tap(actionRunCallback<OpenClaudeUsageAction>())) {
+                        MeterRow("$weekly · ${e.label}", "${e.pct}%", e.pct, e.resets, s.claudeOldAsOf, width)
+                    }
+                }
+            }
+        }
+    }
+    s.services.forEach { service ->
+        if (service.message != null) {
+            add { ListRow(openApp) { MessageRow(service.title, service.message) } }
+        } else {
+            service.meters.forEach { m ->
+                add {
+                    ListRow(
+                        tap(
+                            actionRunCallback<OpenServiceAction>(
+                                actionParametersOf(OpenServiceAction.URL to service.url)
+                            )
+                        )
+                    ) {
+                        MeterRow(
+                            m.label, m.value, m.barPct, m.resets, service.oldAsOf, width,
+                            ColorProvider(service.barColorRes),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -311,50 +311,61 @@ private fun MessageRow(title: String, message: String) {
     }
 }
 
+/** The four shortcuts, the way into the app, and when the figures were last updated. */
 @Composable
-private fun ShortcutRow() {
+private fun BottomBar(updated: String?, openApp: Action) {
     Row(
         modifier = GlanceModifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SHORTCUTS.forEachIndexed { i, shortcut ->
-            if (i > 0) Spacer(GlanceModifier.defaultWeight())
-            ShortcutChip(shortcut)
+        // Each part carries its own gap: a Glance row holds ten children at most.
+        SHORTCUTS.forEach { shortcut ->
+            val action = when {
+                shortcut.refresh -> actionRunCallback<RefreshAction>()
+                shortcut.url == null -> actionRunCallback<OpenClaudeAppAction>()
+                else -> actionRunCallback<OpenLinkAction>(
+                    actionParametersOf(OpenLinkAction.URL to shortcut.url)
+                )
+            }
+            BarButton(shortcut.iconRes, shortcut.contentDescription, shortcut.tint, action)
+        }
+        BarButton(R.drawable.ic_settings, "Open AI Usage", tint = true, openApp)
+        Spacer(GlanceModifier.defaultWeight())
+        if (updated != null) {
+            Text(updated, style = TextStyle(color = quiet, fontSize = 11.sp), maxLines = 1)
         }
     }
 }
 
 @Composable
-private fun ShortcutChip(shortcut: Shortcut) {
-    val action = when {
-        shortcut.refresh -> actionRunCallback<RefreshAction>()
-        shortcut.url == null -> actionRunCallback<OpenClaudeAppAction>()
-        else -> actionRunCallback<OpenLinkAction>(
-            actionParametersOf(OpenLinkAction.URL to shortcut.url)
-        )
-    }
-    Box(
-        modifier = GlanceModifier
-            .background(barTrack())
-            .cornerRadius(14.dp)
-            .padding(horizontal = 14.dp, vertical = 7.dp)
-            .clickable(action),
-    ) {
-        Image(
-            provider = ImageProvider(shortcut.iconRes),
-            contentDescription = shortcut.contentDescription,
-            modifier = GlanceModifier.size(18.dp),
-            colorFilter = if (shortcut.tint) ColorFilter.tint(strong) else null,
-        )
+private fun BarButton(iconRes: Int, contentDescription: String, tint: Boolean, onTap: Action) {
+    Box(modifier = GlanceModifier.padding(end = 6.dp)) {
+        Box(
+            modifier = GlanceModifier
+                .background(barTrack())
+                .cornerRadius(14.dp)
+                .padding(horizontal = 9.dp, vertical = 7.dp)
+                .clickable(onTap),
+        ) {
+            Image(
+                provider = ImageProvider(iconRes),
+                contentDescription = contentDescription,
+                modifier = GlanceModifier.size(18.dp),
+                colorFilter = if (tint) ColorFilter.tint(strong) else null,
+            )
+        }
     }
 }
 
 /** Fits the reset time to the space a row has: "Resets in 3d · ", "3d · ", or nothing. */
-private fun resetText(resets: String?, value: String, width: Dp): String? = when {
-    resets == null -> null
-    width >= FULL_TEXT_MIN_WIDTH -> "Resets in $resets · "
-    width >= WIDE_MIN_WIDTH || value.length <= 4 -> "$resets · " // "12%" leaves more room than "84,200 left"
-    else -> null
+private fun resetText(resets: String?, value: String, width: Dp): String? {
+    val percent = value.length <= 4 // "12%" leaves more room than "84,200 left"
+    return when {
+        resets == null -> null
+        width >= (if (percent) WIDE_MIN_WIDTH else FULL_TEXT_MIN_WIDTH) -> "Resets in $resets · "
+        percent || width >= WIDE_MIN_WIDTH -> "$resets · "
+        else -> null
+    }
 }
 
 /** Name on the left, quiet reset time and bold figure on the right, slim bar underneath. */
@@ -364,6 +375,7 @@ private fun MeterRow(
     value: String,
     barPct: Int?,
     resets: String?,
+    oldAsOf: String?,
     width: Dp,
     barColor: ColorProvider = accent,
 ) {
@@ -379,8 +391,13 @@ private fun MeterRow(
                 modifier = GlanceModifier.defaultWeight(),
                 maxLines = 1,
             )
-            resetText(resets, value, width)?.let {
-                Text(it, style = TextStyle(color = quiet, fontSize = 13.sp), maxLines = 1)
+            if (oldAsOf != null) {
+                // An old figure matters more than when it resets.
+                Text("as of $oldAsOf · ", style = TextStyle(color = ColorProvider(R.color.stale), fontSize = 13.sp), maxLines = 1)
+            } else {
+                resetText(resets, value, width)?.let {
+                    Text(it, style = TextStyle(color = quiet, fontSize = 13.sp), maxLines = 1)
+                }
             }
             Text(
                 value,
@@ -432,7 +449,11 @@ private fun Bar(pct: Int, color: ColorProvider = accent) {
     LinearProgressIndicator(
         progress = (pct.coerceIn(0, 100)) / 100f,
         modifier = GlanceModifier.fillMaxWidth().height(4.dp).cornerRadius(2.dp),
-        color = color,
+        color = when (UsageLevel.of(pct)) {
+            UsageLevel.NORMAL -> color
+            UsageLevel.HIGH -> ColorProvider(R.color.bar_high)
+            UsageLevel.NEARLY_OUT -> ColorProvider(R.color.bar_nearly_out)
+        },
         backgroundColor = barTrack(),
     )
 }

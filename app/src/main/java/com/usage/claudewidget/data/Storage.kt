@@ -67,6 +67,19 @@ class Storage private constructor(
         get() = ChannelLinks.parse(secure.getString("channels", null).orEmpty()).links
         set(v) = secure.edit().putString("channels", ChannelLinks.format(v)).apply()
 
+    /** Channels last read from claude.ai, for the user to pick from. */
+    var foundChannels: List<ChannelLink>
+        get() = ChannelLinks.parse(secure.getString("channels_found", null).orEmpty(), Int.MAX_VALUE).links
+        set(v) = secure.edit().putString("channels_found", ChannelLinks.format(v))
+            .putLong("channels_found_at", System.currentTimeMillis()).apply()
+
+    val foundChannelsAt: Long get() = secure.getLong("channels_found_at", 0L)
+
+    /** The icon bar at the bottom of the widget. */
+    var bottomBar: Boolean
+        get() = snapshot.getBoolean("bottom_bar", true)
+        set(v) = snapshot.edit().putBoolean("bottom_bar", v).apply()
+
     // ---- usage snapshot (plain, read by the widget) ----
     var fiveHourUtil: Float
         get() = snapshot.getFloat("fh_util", -1f)

@@ -40,8 +40,8 @@ import java.io.File
 
 /**
  * Draws the real widget with sample figures into app/build/preview, and checks that its rows are
- * there. It goes through an [AppWidgetHostView], as on a home screen: Android fills a widget's
- * list only inside one, and leaves it blank in any other parent.
+ * there. The rows are drawn in a plain column: Android leaves a widget's list empty in this test,
+ * though a home screen fills it.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -51,25 +51,25 @@ class WidgetPreviewTest {
     private class Preview(val state: WidgetState) : GlanceAppWidget() {
         override val sizeMode = SizeMode.Exact
         override suspend fun provideGlance(context: Context, id: GlanceId) =
-            provideContent { GlanceTheme { UsageWidgetContent(state) } }
+            provideContent { GlanceTheme { UsageWidgetContent(state, scrolls = false) } }
     }
 
     private fun rows(id: String, message: String?, vararg meters: ServiceMeter): ServiceRows {
         val s = Services.byId(id)!!
-        return ServiceRows(s.title, s.barColorRes, s.usageUrl, message, meters.toList(), stale = false)
+        return ServiceRows(s.title, s.barColorRes, s.usageUrl, message, meters.toList())
     }
 
     private val full = WidgetState(
         needsLogin = false, hasData = true,
         fiveHourPct = 31, fiveHourResets = "3h",
         sevenDayPct = 58, sevenDayResets = "4d", updated = "6:06 PM",
-        extras = listOf(ExtraMeter("Fable only", 74, "4d")),
+        extras = listOf(ExtraMeter("Fable", 75, "4d")),
         stale = false,
         services = listOf(
             rows(
                 "chatgpt", null,
                 ServiceMeter("ChatGPT 5-hour", "12%", 12, "2h"),
-                ServiceMeter("ChatGPT weekly", "43%", 43, "5d"),
+                ServiceMeter("ChatGPT weekly", "93%", 93, "5d"),
             ),
             rows("manus", null, ServiceMeter("Manus credits", "2,869 left", 66, "12d")),
             rows("elevenlabs", null, ServiceMeter("ElevenLabs credits", "84,200 left", 16, "12d")),
@@ -97,9 +97,18 @@ class WidgetPreviewTest {
 
     @Test fun drawWide() = draw(
         "wide", full, 370, 480,
-        "Updated 6:06 PM", "Claude 5-hour", "Claude weekly · All models", "Claude weekly · Fable",
-        "ChatGPT weekly", "Resets in 5d · ", "43%", "Manus credits", "ElevenLabs credits", "84,200 left",
+        "6:06 PM", "Claude 5-hour", "Claude weekly · All models", "Claude weekly · Fable",
+        "ChatGPT weekly", "Resets in 5d · ", "93%", "Manus credits", "ElevenLabs credits", "84,200 left",
     )
+    @Test fun drawWithoutBar() =
+        draw("no-bar", channels.copy(bottomBar = false), 300, 420, "Claude · All models", "ElevenLabs credits", "Home")
+    @Test fun drawOldFigures() = draw(
+        "old-figures",
+        full.copy(claudeOldAsOf = "2:10 PM", services = full.services.map { it.copy(oldAsOf = "1:55 PM") }),
+        300, 480, "as of 2:10 PM · ", "as of 1:55 PM · ", "84,200 left",
+    )
+    @Test fun drawPhoneWidth() =
+        draw("phone-width", full, 300, 480, "Claude · Fable", "Resets in 4d · ", "75%", "12d · ", "84,200 left")
     @Test fun drawChannels() =
         draw("channels", channels, 370, 480, "Claude weekly · Fable", "ElevenLabs credits", "Home", "Budget")
     @Test fun drawChannelsSmall() = draw("channels-small", channels, 370, 220, "Claude weekly · All models", "Home")

@@ -72,7 +72,14 @@ ChatGPT publishes no counter for ordinary quick chat messages, so the widget can
 
 ## 💬 Channel buttons
 
-In the app, paste your Claude Duet channels, one to a line, as `Name | https://claude.ai/messages/…`. Each becomes a button above the four at the bottom of the widget. The list is stored only on the phone. Short names keep them on one or two rows.
+The app can look up your Claude Duet channels: it opens `claude.ai/messages` in its own signed-in WebView and reads the channel names and links from the page. Tick the ones you want and save; each becomes a button near the bottom of the widget. This is undocumented and may stop working. You can always paste them instead, one to a line, as `Name | https://claude.ai/messages/…`. The list is stored only on the phone. Short names keep the buttons on one or two rows.
+
+## 🎨 Bars and bottom bar
+
+- A bar keeps its service's color up to 75% used, then turns yellow, and red from 90%.
+- Claude shows two weekly rows: all models, and Fable. A 5-hour row appears only for plans that have that limit.
+- The bottom bar holds the shortcuts, the button that opens the app and the time of the last update. Turn it off in the app to save space; tapping a usage row then opens the app.
+- Figures that are too old say when they are from, in amber.
 
 ## 🧩 Adding a service
 

@@ -1,5 +1,7 @@
 package com.usage.claudewidget.data
 
+import org.json.JSONArray
+
 /** A Claude Duet channel the widget opens with one tap. */
 data class ChannelLink(val name: String, val url: String)
 
@@ -10,11 +12,12 @@ data class ChannelLink(val name: String, val url: String)
 object ChannelLinks {
     const val MAX = 12
     private val ADDRESS = Regex("""https://claude\.ai/messages/[A-Za-z0-9_-]+""")
+    private val CHANNEL_ID = Regex("chan_[A-Za-z0-9]+")
     private val LIST_MARK = Regex("""^\s*(?:[-*•]|\d+[.)])\s+""")
 
     class Parsed(val links: List<ChannelLink>, /** 1-based numbers of the lines that didn't fit. */ val badLines: List<Int>)
 
-    fun parse(text: String): Parsed {
+    fun parse(text: String, max: Int = MAX): Parsed {
         val links = mutableListOf<ChannelLink>()
         val bad = mutableListOf<Int>()
         text.lines().forEachIndexed { i, line ->
@@ -23,11 +26,25 @@ object ChannelLinks {
             val name = address?.let {
                 line.substring(0, it.range.first).replace(LIST_MARK, "").trim(*EDGES)
             }.orEmpty()
-            if (address == null || name.isEmpty() || links.size == MAX) bad += i + 1
+            if (address == null || name.isEmpty() || links.size == max) bad += i + 1
             else links += ChannelLink(name.take(40), address.value)
         }
         return Parsed(links, bad)
     }
+
+    /** Turns the page reader's [[id, name], ...] into links; anything odd is left out. */
+    fun fromPage(pairs: JSONArray): List<ChannelLink> = (0 until pairs.length()).mapNotNull { i ->
+        val pair = pairs.optJSONArray(i) ?: return@mapNotNull null
+        val id = pair.optString(0)
+        // One line without the separator, so the name survives the "Name | address" form.
+        val name = pair.optString(1).replace(Regex("""[|\s]+"""), " ").trim(*EDGES).take(40)
+        if (!CHANNEL_ID.matches(id) || name.isEmpty()) null
+        else ChannelLink(name, "https://claude.ai/messages/$id")
+    }.distinctBy { it.url }
+
+    /** Everything to offer: what's on the widget now, then what else was found. */
+    fun offer(saved: List<ChannelLink>, found: List<ChannelLink>): List<ChannelLink> =
+        (saved + found).distinctBy { it.url }
 
     fun format(links: List<ChannelLink>): String = links.joinToString("\n") { "${it.name} | ${it.url}" }
 

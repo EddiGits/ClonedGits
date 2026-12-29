@@ -57,7 +57,8 @@ class UsageWidget : GlanceAppWidget() {
                         resets = TimeFmt.shortResetsIn(it.resetsAtEpochMs, now),
                     )
                 },
-                stale = service.isConnected(s) && snap != null && TimeFmt.isStale(snap.fetchedAtEpochMs, now),
+                oldAsOf = snap?.fetchedAtEpochMs?.takeIf { service.isConnected(s) && TimeFmt.isStale(it, now) }
+                    ?.let { clock(it, now) },
             )
         }
         // The oldest figure on show, so the time never claims more than is true.
@@ -67,9 +68,9 @@ class UsageWidget : GlanceAppWidget() {
                     .map { s.serviceSnapshot(it.id)?.fetchedAtEpochMs ?: 0L }
             ).filter { it > 0L }.minOrNull()
         return WidgetState(
-            updated = updatedAt?.let {
-                DateUtils.formatSameDayTime(it, now, DateFormat.SHORT, DateFormat.SHORT).toString()
-            },
+            updated = updatedAt?.let { clock(it, now) },
+            claudeOldAsOf = s.fetchedAt.takeIf { it > 0L && TimeFmt.isStale(it, now) }?.let { clock(it, now) },
+            bottomBar = s.bottomBar,
             channels = s.channels,
             services = services,
             anyService = Services.ALL.any { it.isConnected(s) },
@@ -87,13 +88,17 @@ class UsageWidget : GlanceAppWidget() {
                     resets = TimeFmt.shortResetsIn(it.window.resetsAtEpochMs, now),
                 )
             },
-            stale = (s.isLoggedIn && TimeFmt.isStale(s.fetchedAt, now)) || services.any { it.stale },
+            stale = (s.isLoggedIn && TimeFmt.isStale(s.fetchedAt, now)) || services.any { it.oldAsOf != null },
         )
     }
 
+    /** "6:32 PM", or the date once it's another day. */
+    private fun clock(at: Long, now: Long): String =
+        DateUtils.formatSameDayTime(at, now, DateFormat.SHORT, DateFormat.SHORT).toString()
+
     companion object {
-        // Wider: room for "Updated" and short reset times, then for full names and "Resets in".
-        private val FULL_WIDTHS = listOf(180, 260, 340)
+        // Wider: room for "Updated" and "Resets in" (a phone's full width), then for full names.
+        private val FULL_WIDTHS = listOf(180, 280, 340)
         // Taller: room to keep more channel rows in view.
         private val FULL_HEIGHTS = listOf(110, 170, 260, 360)
 

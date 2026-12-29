@@ -8,31 +8,13 @@ data class Window(
     val resetsAtEpochMs: Long,   // absolute reset time
 )
 
-/**
- * A usage window under a top-level key we don't hardcode (e.g. "seven_day_fable").
- * Keeps the raw key so the widget works whatever Anthropic names new windows.
- */
+/** A usage window that covers one model, such as the weekly Fable limit. */
 data class LabeledWindow(
     val key: String,
     val window: Window,
-    /** Explicit display name (e.g. "Fable only" from a limits entry's scope). */
     val labelOverride: String? = null,
 ) {
-    /** "seven_day_fable" → "Fable"; falls back to title-casing the whole key. */
-    val label: String get() = labelOverride ?: labelFor(key)
-
-    companion object {
-        private val DURATION_WORDS = setOf(
-            "five", "seven", "one", "hour", "hours", "day", "days", "week", "weeks",
-            "weekly", "daily", "monthly", "session",
-        )
-
-        fun labelFor(key: String): String {
-            val words = key.split('_').filter { it.isNotBlank() }
-            val kept = words.filter { it.lowercase() !in DURATION_WORDS }.ifEmpty { words }
-            return kept.joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
-        }
-    }
+    val label: String get() = labelOverride ?: key
 }
 
 /** Parsed snapshot of the /usage endpoint. */
@@ -51,45 +33,13 @@ data class UsageSnapshot(
         fun parse(body: String, now: Long): UsageSnapshot {
             val root = JSONObject(body)
             val keys = root.keys().asSequence().toList()
-            // Any other top-level object shaped like a window (e.g. a model-specific
-            // weekly limit such as "seven_day_fable") becomes an extra bar.
-            val topLevelExtras = keys
-                .filter { it != "five_hour" && it != "seven_day" }
-                .mapNotNull { key ->
-                    val obj = root.optJSONObject(key) ?: return@mapNotNull null
-                    if (!obj.isNull("utilization") && !obj.isNull("resets_at")) {
-                        LabeledWindow(key, obj.toWindow())
-                    } else null
-                }
-            // Model-specific windows also appear in the "limits" array (kind e.g.
-            // "weekly_fable"), often while their top-level key is still null.
-            // "session" and "weekly_all" duplicate five_hour/seven_day; skip them.
-            val limitExtras = root.optJSONArray("limits")?.let { arr ->
-                (0 until arr.length()).mapNotNull { i ->
-                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                    val kind = o.optString("kind")
-                    if (kind.isBlank() || kind == "session" || kind == "weekly_all") {
-                        return@mapNotNull null
-                    }
-                    if (o.isNull("percent") || o.isNull("resets_at")) return@mapNotNull null
-                    // A model-scoped limit carries the model in "scope"
-                    // (e.g. scope {"model":{"displayName":"Fable"}} → "Fable only").
-                    val scope = scopeName(o)
-                    LabeledWindow(
-                        key = scope ?: kind,
-                        window = Window(
-                            o.optDouble("percent", 0.0).toFloat(),
-                            Iso8601.toEpochMs(o.optString("resets_at", "")),
-                        ),
-                        labelOverride = scope?.let { "${LabeledWindow.labelFor(it)} only" },
-                    )
-                }
-            }.orEmpty()
-            val extras = (topLevelExtras + limitExtras).distinctBy { it.label }
+            // Besides the weekly limit for all models only Fable's gets a row. The answer carries
+            // other windows too, some with internal names; "Test fetch now" shows them all.
+            val fable = topLevelFable(root) ?: limitsFable(root)
             return UsageSnapshot(
                 fiveHour = fiveHourWindow(root),
                 sevenDay = root.getJSONObject("seven_day").toWindow(),
-                extras = extras,
+                extras = listOfNotNull(fable).map { LabeledWindow("Fable", it) },
                 fetchedAtEpochMs = now,
                 topLevelKeys = keys,
                 rawBody = body,
@@ -110,23 +60,45 @@ data class UsageSnapshot(
         fun fiveHourIsCurrent(utilization: Float, resetsAtEpochMs: Long, now: Long): Boolean =
             utilization >= 0f && resetsAtEpochMs > now
 
-        /** "scope" is a plain string or {"model":{"id","displayName"},"surface":...}. */
-        private fun scopeName(o: JSONObject): String? {
-            if (o.isNull("scope")) return null
-            val sc = o.optJSONObject("scope")
-                ?: return o.optString("scope").ifBlank { null }
-            sc.optJSONObject("model")?.let { m ->
-                for (field in listOf("displayName", "id")) {
-                    if (!m.isNull(field)) {
-                        m.optString(field).ifBlank { null }?.let { return it }
-                    }
+        private fun topLevelFable(root: JSONObject): Window? {
+            val o = root.optJSONObject("seven_day_fable") ?: return null
+            return if (o.isNull("utilization") || o.isNull("resets_at")) null else o.toWindow()
+        }
+
+        /**
+         * The Fable limit in the "limits" array, which looks like
+         * {"kind":"weekly_scoped","scope":{"model":{"id":null,"display_name":"Fable"}}}.
+         * A limit for one model that doesn't say which counts as Fable, unless a named one is there.
+         */
+        private fun limitsFable(root: JSONObject): Window? {
+            val arr = root.optJSONArray("limits") ?: return null
+            var unnamed: Window? = null
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                if (o.isNull("percent") || o.isNull("resets_at")) continue
+                val window = Window(
+                    o.optDouble("percent", 0.0).toFloat(),
+                    Iso8601.toEpochMs(o.optString("resets_at", "")),
+                )
+                val kind = o.text("kind").orEmpty()
+                val name = modelName(o)
+                when {
+                    listOfNotNull(name, kind).any { it.contains("fable", ignoreCase = true) } -> return window
+                    kind == "weekly_scoped" && name == null && o.optJSONObject("scope")?.text("surface") == null ->
+                        unnamed = unnamed ?: window
                 }
             }
-            if (!sc.isNull("surface")) {
-                sc.optString("surface").ifBlank { null }?.let { return it }
-            }
-            return null
+            return unnamed
         }
+
+        private fun modelName(limit: JSONObject): String? {
+            val scope = limit.optJSONObject("scope") ?: return limit.text("scope")
+            val model = scope.optJSONObject("model") ?: return scope.text("model")
+            return listOf("display_name", "displayName", "name", "id").firstNotNullOfOrNull { model.text(it) }
+        }
+
+        private fun JSONObject.text(key: String): String? =
+            if (isNull(key)) null else (opt(key) as? String)?.trim()?.ifBlank { null }
 
         private fun JSONObject.toWindow(): Window {
             val util = optDouble("utilization", 0.0).toFloat()

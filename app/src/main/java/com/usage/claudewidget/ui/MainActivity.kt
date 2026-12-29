@@ -89,7 +89,8 @@ private fun SetupScreen() {
             ServiceCard(service, version, onChanged = { version++ })
         }
 
-        ChannelsCard()
+        ChannelsCard(signedIn = storage.isLoggedIn)
+        WidgetCard()
 
         OutlinedButton(onClick = {
             scope.launch {

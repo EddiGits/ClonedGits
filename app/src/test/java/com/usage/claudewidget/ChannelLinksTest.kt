@@ -4,6 +4,7 @@ import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.data.ChannelLinks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.json.JSONArray
 import org.junit.Test
 
 class ChannelLinksTest {
@@ -44,5 +45,26 @@ class ChannelLinksTest {
         assertTrue(ChannelLinks.rows(emptyList(), 316f).isEmpty())
         // A name wider than the widget still gets its own row.
         assertEquals(2, ChannelLinks.rows(List(2) { ChannelLink("x".repeat(40), a) }, 100f).size)
+    }
+
+    @Test fun readsWhatThePageShowed() {
+        val links = ChannelLinks.fromPage(
+            JSONArray("""[["chan_Aa1","Home"],["chan_Aa1","Home again"],["chan_Bb2"," my | \n work "],["chan_Cc3",""],["other","X"],"junk"]"""),
+        )
+        assertEquals(listOf("Home", "my work"), links.map { it.name })
+        assertEquals("https://claude.ai/messages/chan_Aa1", links[0].url)
+        assertEquals(links, ChannelLinks.parse(ChannelLinks.format(links)).links)
+    }
+
+    @Test fun savedNamesWinOverFoundOnes() {
+        val saved = listOf(ChannelLink("Short", a))
+        val found = listOf(ChannelLink("other", b), ChannelLink("a very long name", a))
+        assertEquals(listOf(ChannelLink("Short", a), ChannelLink("other", b)), ChannelLinks.offer(saved, found))
+    }
+
+    @Test fun foundListIsNotCutToTheWidgetsLimit() {
+        val many = List(30) { ChannelLink("c$it", "https://claude.ai/messages/chan_x$it") }
+        assertEquals(many, ChannelLinks.parse(ChannelLinks.format(many), Int.MAX_VALUE).links)
+        assertEquals(12, ChannelLinks.parse(ChannelLinks.format(many)).links.size)
     }
 }

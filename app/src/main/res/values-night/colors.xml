@@ -9,4 +9,6 @@
     <color name="widget_background">#FF1F1F1E</color>
     <color name="widget_text">#FFFAF9F5</color>
     <color name="widget_text_quiet">#FFA6A49C</color>
+    <color name="bar_high">#FFF9B418</color>
+    <color name="bar_nearly_out">#FFF0524B</color>
 </resources>

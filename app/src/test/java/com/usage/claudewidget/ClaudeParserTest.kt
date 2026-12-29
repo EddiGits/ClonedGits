@@ -2,6 +2,7 @@ package com.usage.claudewidget
 
 import com.usage.claudewidget.data.UsageSnapshot
 import com.usage.claudewidget.widget.TimeFmt
+import com.usage.claudewidget.widget.UsageLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,11 +19,64 @@ class ClaudeParserTest {
                "limits":[{"kind":"session","percent":31,"resets_at":"2026-12-29T12:00:00+00:00"},
                  {"kind":"weekly_all","percent":58,"resets_at":"2027-01-02T12:00:00+00:00"},
                  {"kind":"weekly_scoped","percent":74,"resets_at":"2027-01-02T12:00:00+00:00",
-                  "scope":{"model":{"id":null,"displayName":"Fable"},"surface":null}}]}""", 0L,
+                  "scope":{"model":{"id":null,"display_name":"Fable"},"surface":null}}]}""", 0L,
         )
         assertEquals(31f, s.fiveHour!!.utilization, 0f)
         assertEquals(58f, s.sevenDay.utilization, 0f)
-        assertEquals(listOf("Fable only" to 74f), s.extras.map { it.label to it.window.utilization })
+        assertEquals(listOf("Fable" to 74f), s.extras.map { it.label to it.window.utilization })
+    }
+
+    private fun extras(limits: String, topLevel: String = "") = UsageSnapshot.parse(
+        """{"seven_day":{"utilization":58.0,"resets_at":"2027-01-02T12:00:00+00:00"}$topLevel,"limits":[$limits]}""", 0L,
+    ).extras.map { it.label to it.window.utilization }
+
+    private fun limit(kind: String, scope: String, percent: Int = 7) =
+        """{"kind":"$kind","percent":$percent,"resets_at":"2027-01-02T12:00:00+00:00","scope":$scope}"""
+
+    @Test fun fableIsFoundHoweverItIsSpelled() {
+        listOf(
+            """{"model":{"id":null,"display_name":"Fable"}}""", """{"model":{"displayName":"Fable"}}""",
+            """{"model":{"name":"Fable"}}""", """{"model":{"id":"claude-fable-5","display_name":null}}""",
+            """{"model":"Fable"}""", "\"Fable\"",
+            // A model limit that doesn't say which model is Fable's.
+            """{"model":{"id":null}}""", """{"tier":"x"}""", "null", "{}",
+        ).forEach { assertEquals(it, listOf("Fable" to 7f), extras(limit("weekly_scoped", it))) }
+        assertEquals(listOf("Fable" to 7f), extras(limit("weekly_fable", "null")))
+    }
+
+    @Test fun namedFableWinsOverAnUnnamedLimit() {
+        val both = limit("weekly_scoped", "null", 3) + "," + limit("weekly_scoped", """{"model":{"display_name":"Fable"}}""", 75)
+        assertEquals(listOf("Fable" to 75f), extras(both))
+    }
+
+    @Test fun nothingElseGetsARow() {
+        val window = """{"utilization":60.0,"resets_at":"2027-01-02T12:00:00+00:00"}"""
+        assertEquals(
+            emptyList<Any>(),
+            extras(
+                listOf(
+                    limit("paper_lantern", "null"), limit("session", "null"), limit("weekly_all", "null"),
+                    limit("weekly_scoped", """{"model":null,"surface":"lantern"}"""),
+                    limit("weekly_scoped", """{"model":{"display_name":"Opus"}}"""),
+                ).joinToString(","),
+                ""","paper_lantern":$window,"seven_day_paper_lantern":$window,"seven_day_fable":null""",
+            ),
+        )
+    }
+
+    @Test fun fableInBothPlacesIsOneRow() {
+        val window = """{"utilization":21.0,"resets_at":"2027-01-02T12:00:00+00:00"}"""
+        assertEquals(
+            listOf("Fable" to 21f),
+            extras(limit("weekly_scoped", """{"model":{"display_name":"Fable"}}""", 21), ""","seven_day_fable":$window"""),
+        )
+    }
+
+    @Test fun barColorFollowsTheShareUsed() {
+        assertEquals(
+            listOf(UsageLevel.NORMAL, UsageLevel.NORMAL, UsageLevel.HIGH, UsageLevel.HIGH, UsageLevel.NEARLY_OUT, UsageLevel.NEARLY_OUT),
+            listOf(0, 74, 75, 89, 90, 100).map { UsageLevel.of(it) },
+        )
     }
 
     @Test fun planWithoutFiveHourLimit() {
