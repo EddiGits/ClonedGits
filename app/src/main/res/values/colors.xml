@@ -11,4 +11,5 @@
     <color name="widget_text_quiet">#FF5F5E5A</color>
     <color name="bar_high">#FFE0A000</color>
     <color name="bar_nearly_out">#FFD6322D</color>
+    <color name="reset_soon">#FF1A7F37</color>
 </resources>

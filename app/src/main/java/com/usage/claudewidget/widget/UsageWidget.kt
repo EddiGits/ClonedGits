@@ -54,7 +54,7 @@ class UsageWidget : GlanceAppWidget() {
                         label = it.label,
                         value = it.value ?: "${(it.usedPct ?: 0f).roundToInt()}%",
                         barPct = it.usedPct?.roundToInt(),
-                        resets = TimeFmt.shortResetsIn(it.resetsAtEpochMs, now),
+                        resets = TimeFmt.resetTime(it.resetsAtEpochMs, now, TimeFmt.isShortLimit(it.label)),
                     )
                 },
                 oldAsOf = snap?.fetchedAtEpochMs?.takeIf { service.isConnected(s) && TimeFmt.isStale(it, now) }
@@ -78,14 +78,14 @@ class UsageWidget : GlanceAppWidget() {
             hasData = s.hasSnapshot,
             fiveHourPct = s.fiveHourUtil
                 .takeIf { UsageSnapshot.fiveHourIsCurrent(it, s.fiveHourReset, now) }?.roundToInt(),
-            fiveHourResets = TimeFmt.shortResetsIn(s.fiveHourReset, now),
+            fiveHourResets = TimeFmt.resetTime(s.fiveHourReset, now, shortLimit = true),
             sevenDayPct = s.sevenDayUtil.coerceAtLeast(0f).roundToInt(),
-            sevenDayResets = TimeFmt.shortResetsIn(s.sevenDayReset, now),
+            sevenDayResets = TimeFmt.resetTime(s.sevenDayReset, now),
             extras = s.extras.map {
                 ExtraMeter(
                     label = it.label,
                     pct = it.window.utilization.coerceAtLeast(0f).roundToInt(),
-                    resets = TimeFmt.shortResetsIn(it.window.resetsAtEpochMs, now),
+                    resets = TimeFmt.resetTime(it.window.resetsAtEpochMs, now),
                 )
             },
             stale = (s.isLoggedIn && TimeFmt.isStale(s.fetchedAt, now)) || services.any { it.oldAsOf != null },

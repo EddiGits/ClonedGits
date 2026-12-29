@@ -23,6 +23,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.widget.ExtraMeter
+import com.usage.claudewidget.widget.ResetTime
 import com.usage.claudewidget.widget.ServiceMeter
 import com.usage.claudewidget.widget.ServiceRows
 import com.usage.claudewidget.widget.UsageWidgetContent
@@ -61,18 +62,18 @@ class WidgetPreviewTest {
 
     private val full = WidgetState(
         needsLogin = false, hasData = true,
-        fiveHourPct = 31, fiveHourResets = "3h",
-        sevenDayPct = 58, sevenDayResets = "4d", updated = "6:06 PM",
-        extras = listOf(ExtraMeter("Fable", 75, "4d")),
+        fiveHourPct = 31, fiveHourResets = ResetTime("3h"),
+        sevenDayPct = 58, sevenDayResets = ResetTime("4d"), updated = "6:06 PM",
+        extras = listOf(ExtraMeter("Fable", 75, ResetTime("4d"))),
         stale = false,
         services = listOf(
             rows(
                 "chatgpt", null,
-                ServiceMeter("ChatGPT 5-hour", "12%", 12, "2h"),
-                ServiceMeter("ChatGPT weekly", "93%", 93, "5d"),
+                ServiceMeter("ChatGPT 5-hour", "12%", 12, ResetTime("2h")),
+                ServiceMeter("ChatGPT weekly", "93%", 93, ResetTime("5d")),
             ),
-            rows("manus", null, ServiceMeter("Manus credits", "2,869 left", 66, "12d")),
-            rows("elevenlabs", null, ServiceMeter("ElevenLabs credits", "84,200 left", 16, "12d")),
+            rows("manus", null, ServiceMeter("Manus credits", "2,869 left", 66, ResetTime("12d"))),
+            rows("elevenlabs", null, ServiceMeter("ElevenLabs credits", "84,200 left", 16, ResetTime("12d"))),
         ),
         anyService = true,
     )
@@ -106,6 +107,10 @@ class WidgetPreviewTest {
         "old-figures",
         full.copy(claudeOldAsOf = "2:10 PM", services = full.services.map { it.copy(oldAsOf = "1:55 PM") }),
         300, 480, "as of 2:10 PM · ", "as of 1:55 PM · ", "84,200 left",
+    )
+    @Test fun drawResetSoon() = draw(
+        "reset-soon", full.copy(fiveHourPct = null, sevenDayResets = ResetTime("9h", soon = true)),
+        300, 420, "Resets in 9h · ", "Resets in 4d · ",
     )
     @Test fun drawPhoneWidth() =
         draw("phone-width", full, 300, 480, "Claude · Fable", "Resets in 4d · ", "75%", "12d · ", "84,200 left")

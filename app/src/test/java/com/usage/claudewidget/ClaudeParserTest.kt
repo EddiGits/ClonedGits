@@ -1,6 +1,7 @@
 package com.usage.claudewidget
 
 import com.usage.claudewidget.data.UsageSnapshot
+import com.usage.claudewidget.widget.ResetTime
 import com.usage.claudewidget.widget.TimeFmt
 import com.usage.claudewidget.widget.UsageLevel
 import org.junit.Assert.assertEquals
@@ -69,6 +70,24 @@ class ClaudeParserTest {
         assertEquals(
             listOf("Fable" to 21f),
             extras(limit("weekly_scoped", """{"model":{"display_name":"Fable"}}""", 21), ""","seven_day_fable":$window"""),
+        )
+    }
+
+    @Test fun resetTimeIsSoonInItsLastDay() {
+        val h = 3_600_000L
+        assertEquals(ResetTime("1d", soon = false), TimeFmt.resetTime(24 * h, 0L))
+        assertEquals(ResetTime("23h", soon = true), TimeFmt.resetTime(24 * h - 1, 0L))
+        assertEquals(ResetTime("now", soon = true), TimeFmt.resetTime(5 * h, 6 * h))
+        assertNull(TimeFmt.resetTime(0L, 5 * h))
+    }
+
+    @Test fun shortLimitIsSoonOnlyInItsLastHour() {
+        val h = 3_600_000L
+        assertEquals(ResetTime("4h", soon = false), TimeFmt.resetTime(4 * h, 0L, shortLimit = true))
+        assertEquals(ResetTime("59m", soon = true), TimeFmt.resetTime(h - 1, 0L, shortLimit = true))
+        assertEquals(
+            listOf(true, true, false, false, false),
+            listOf("ChatGPT 5-hour", "ChatGPT daily", "ChatGPT weekly", "Manus credits", "ChatGPT").map(TimeFmt::isShortLimit),
         )
     }
 

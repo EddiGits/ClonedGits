@@ -48,9 +48,9 @@ data class WidgetState(
     val hasData: Boolean,
     /** Null on plans without a 5-hour limit. */
     val fiveHourPct: Int?,
-    val fiveHourResets: String?,
+    val fiveHourResets: ResetTime?,
     val sevenDayPct: Int,
-    val sevenDayResets: String?,
+    val sevenDayResets: ResetTime?,
     val extras: List<ExtraMeter>,
     val stale: Boolean,
     val services: List<ServiceRows> = emptyList(),
@@ -79,14 +79,14 @@ data class ServiceMeter(
     val label: String,
     val value: String,
     val barPct: Int?,
-    val resets: String?,
+    val resets: ResetTime?,
 )
 
 /** Extra usage window (e.g. a model-specific weekly limit) shown in the Full layout. */
 data class ExtraMeter(
     val label: String,
     val pct: Int,
-    val resets: String?,
+    val resets: ResetTime?,
 )
 
 private val EDGE = 16.dp
@@ -358,12 +358,13 @@ private fun BarButton(iconRes: Int, contentDescription: String, tint: Boolean, o
 }
 
 /** Fits the reset time to the space a row has: "Resets in 3d · ", "3d · ", or nothing. */
-private fun resetText(resets: String?, value: String, width: Dp): String? {
+private fun resetText(resets: ResetTime?, value: String, width: Dp): String? {
     val percent = value.length <= 4 // "12%" leaves more room than "84,200 left"
     return when {
         resets == null -> null
-        width >= (if (percent) WIDE_MIN_WIDTH else FULL_TEXT_MIN_WIDTH) -> "Resets in $resets · "
-        percent || width >= WIDE_MIN_WIDTH -> "$resets · "
+        width >= (if (percent) WIDE_MIN_WIDTH else FULL_TEXT_MIN_WIDTH) ->
+            if (resets.text == "now") "Resets now · " else "Resets in ${resets.text} · "
+        percent || width >= WIDE_MIN_WIDTH -> "${resets.text} · "
         else -> null
     }
 }
@@ -374,7 +375,7 @@ private fun MeterRow(
     name: String,
     value: String,
     barPct: Int?,
-    resets: String?,
+    resets: ResetTime?,
     oldAsOf: String?,
     width: Dp,
     barColor: ColorProvider = accent,
@@ -396,7 +397,8 @@ private fun MeterRow(
                 Text("as of $oldAsOf · ", style = TextStyle(color = ColorProvider(R.color.stale), fontSize = 13.sp), maxLines = 1)
             } else {
                 resetText(resets, value, width)?.let {
-                    Text(it, style = TextStyle(color = quiet, fontSize = 13.sp), maxLines = 1)
+                    val color = if (resets?.soon == true) ColorProvider(R.color.reset_soon) else quiet
+                    Text(it, style = TextStyle(color = color, fontSize = 13.sp), maxLines = 1)
                 }
             }
             Text(

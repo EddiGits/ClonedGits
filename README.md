@@ -77,6 +77,7 @@ The app can look up your Claude Duet channels: it opens `claude.ai/messages` in 
 ## 🎨 Bars and bottom bar
 
 - A bar keeps its service's color up to 75% used, then turns yellow, and red from 90%.
+- A reset time turns green in its last day, when it also starts to count in hours. For a limit of a few hours, that's its last hour.
 - Claude shows two weekly rows: all models, and Fable. A 5-hour row appears only for plans that have that limit.
 - The bottom bar holds the shortcuts, the button that opens the app and the time of the last update. Turn it off in the app to save space; tapping a usage row then opens the app.
 - Figures that are too old say when they are from, in amber.
