@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🦞 Total Widget
+# 🦞 Eddi Station
 
 **An Android home-screen widget for your Claude subscription usage.**
 Keeps your `5H` and `1W` percentages (plus *“resets in”* countdowns) live on your home screen.
@@ -35,10 +35,10 @@ Then continue with first-run setup below.
 
 ## 👋 First-run setup
 
-1. Open the **Total Widget** app and tap **Sign in**, then complete the normal `claude.ai` login in the WebView. It closes automatically once it captures your session.
+1. Open the **Eddi Station** app and tap **Sign in**, then complete the normal `claude.ai` login in the WebView. It closes automatically once it captures your session.
 2. Tap **Test fetch now** to confirm it prints your current `5H` and `1W` percentages. These should match `claude.ai/settings/usage`.
 3. Tap **Disable battery optimization** and allow it, so Android doesn't kill the 15-minute background refresh.
-4. Long-press your home screen → **Widgets** → **Total Widget**, drag it on, and resize it however you like. Tap it any time to refresh.
+4. Long-press your home screen → **Widgets** → **Eddi Station**, drag it on, and resize it however you like. Tap it any time to refresh.
 
 ## 📋 Requirements
 
@@ -102,7 +102,7 @@ The menu button opens a pop-up over the home screen with your Claude Code sessio
 
 ## ⬆️ Updates
 
-Every refresh, about each 15 minutes or at a tap on a refresh button, looks at the branch names of this repository. Each version is on a branch `apk-ai-usage-<version>` (the app's first name, which installed versions look for) as `release/AI-Usage-<version>.apk`, so publishing one needs nothing else. When a newer one is there, the widget shows an **Update** button, and the app has one too. A tap downloads it, checks that it is a newer version of this app with the same signature, and installs it. Android asks once to allow installs from Total Widget, and may ask to confirm the update.
+Every refresh, about each 15 minutes or at a tap on a refresh button, looks at the branch names of this repository. Each version is on a branch `apk-ai-usage-<version>` (the app's first name, which installed versions look for) as `release/AI-Usage-<version>.apk`, so publishing one needs nothing else. When a newer one is there, the widget shows an **Update** button, and the app has one too. A tap downloads it, checks that it is a newer version of this app with the same signature, and installs it. Android asks once to allow installs from Eddi Station, and may ask to confirm the update.
 
 The same list covers the other apps of this repository's owner. A version of one is a branch `apk/<package>/<version name>-<version code>` with the file `release/app.apk`. The widget then names each app that is on the phone in an older version, and a tap opens a pop-up with an update button for each. An app needs nothing built in for that, and a new one needs no change here. Android asks to confirm the first update of each app.
 

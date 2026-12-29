@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.usage.claudewidget.R
 import com.usage.claudewidget.auth.LoginActivity
 import com.usage.claudewidget.data.FetchResult
 import com.usage.claudewidget.data.Storage
@@ -94,7 +95,7 @@ private fun SetupScreen(addChannels: Boolean, visits: Int) {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Total Widget", style = MaterialTheme.typography.headlineSmall)
+        Text(context.getString(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
         UpdateCard()
         if (addChannels) ChannelsCard(signedIn = storage.isLoggedIn, lookNow = true)
         Text("Claude", style = MaterialTheme.typography.titleMedium)

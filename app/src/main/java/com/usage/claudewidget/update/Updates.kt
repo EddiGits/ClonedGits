@@ -3,6 +3,7 @@ package com.usage.claudewidget.update
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import com.usage.claudewidget.R
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.services.Http
 
@@ -21,7 +22,7 @@ object Updates {
     /** Everything to offer. This app comes last, since updating it closes it. */
     fun offers(context: Context): List<Offer> {
         val others = offersOf(context, AppRelease.fromText(Storage.get(context).appReleases))
-        val own = waiting(context)?.let { Offer(context.packageName, "Total Widget", it.version, installed(context), it.url) }
+        val own = waiting(context)?.let { Offer(context.packageName, context.getString(R.string.app_name), it.version, installed(context), it.url) }
         return others.sortedBy { it.name.lowercase() } + listOfNotNull(own)
     }
 

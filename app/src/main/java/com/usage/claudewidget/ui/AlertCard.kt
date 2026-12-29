@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.usage.claudewidget.R
 import com.usage.claudewidget.alert.EndAlerts
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.widget.LiveService
@@ -47,9 +48,10 @@ fun AlertCard(visits: Int) {
                 LiveService.sync(context)
             }
             if (on && !popUps) {
+                val name = context.getString(R.string.app_name)
                 Text(
-                    "Android wants your okay once: allow Total Widget to display over other apps. If the switch is " +
-                        "gray, open App info of Total Widget, tap the three dots and Allow restricted settings.",
+                    "Android wants your okay once: allow $name to display over other apps. If the switch is " +
+                        "gray, open App info of $name, tap the three dots and Allow restricted settings.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Button(onClick = {

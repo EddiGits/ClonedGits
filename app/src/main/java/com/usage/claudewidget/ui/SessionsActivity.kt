@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.usage.claudewidget.R
 import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.data.ClaudeListFinder
@@ -119,7 +120,7 @@ private fun SessionsList(close: () -> Unit) {
                     change(new)
                     if (added == 0) "No new sessions." else "Added $added new. Press Edit to sort them."
                 }
-                ClaudeListFinder.Result.NeedsLogin -> "Sign in to Claude in the Total Widget app first."
+                ClaudeListFinder.Result.NeedsLogin -> "Sign in to Claude in the ${context.getString(R.string.app_name)} app first."
                 is ClaudeListFinder.Result.Nothing ->
                     "Found no sessions on claude.ai. Press Edit to paste them instead. (${r.detail})"
             }

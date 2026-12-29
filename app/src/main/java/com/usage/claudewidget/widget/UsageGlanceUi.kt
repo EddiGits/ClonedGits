@@ -67,6 +67,8 @@ data class WidgetState(
     /** The service whose details are open, so that only its rows show; see [openedRow]. */
     val opened: String? = null,
     val showClaude: Boolean = true,
+    /** Stands for the rows while none is chosen. */
+    val appName: String = "",
     val claudeName: String = "Claude",
     val mode: DisplayMode = DisplayMode.USAGE,
     /** When the figures were fetched, ready to show; null before the first fetch. */
@@ -294,7 +296,7 @@ private fun claudeRows(s: WidgetState, width: Dp, openApp: Action, open: Boolean
     val claude = s.claudeName
     when {
         !s.showClaude -> if (s.services.isEmpty()) {
-            add(UsageRow("Total Widget", openApp, message = "Tap to choose what to show"))
+            add(UsageRow(s.appName, openApp, message = "Tap to choose what to show"))
         }
         s.needsLogin -> add(UsageRow(claude, openApp, message = "Tap to sign in"))
         !s.hasData -> add(UsageRow(claude, actionRunCallback<RefreshAction>(), message = "Waiting for first update"))
@@ -544,7 +546,7 @@ private fun Strip(updated: String?, openApp: Action, roomy: Boolean) {
         StripIcon(R.drawable.ic_search, "Search in Nova", actionStartActivity(search), width = side)
         val sessions = Intent(LocalContext.current, SessionsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         StripIcon(R.drawable.ic_menu, "Claude Code sessions", actionStartActivity(sessions), width = side)
-        StripIcon(R.drawable.ic_settings, "Open Total Widget", openApp, width = side)
+        StripIcon(R.drawable.ic_settings, "Open ${LocalContext.current.getString(R.string.app_name)}", openApp, width = side)
     }
 }
 

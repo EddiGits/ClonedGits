@@ -210,11 +210,11 @@ class WidgetPreviewTest {
         assertNull(openedRow(withDetails.copy(opened = "manus")))
     }
     @Test fun drawUpdateButton() =
-        draw("update", channels.copy(updates = listOf("Total Widget")), 300, 480, "Update Total Widget", "Checked 6:06 PM")
+        draw("update", channels.copy(updates = listOf("Eddi Station")), 300, 480, "Update Eddi Station", "Checked 6:06 PM")
     @Test fun drawUpdatesOfTwoApps() =
         draw("update-two-apps", channels.copy(updates = listOf("Recipes", "Notes")), 300, 480, "Update Recipes and Notes")
     @Test fun drawUpdatesOfManyApps() = draw(
-        "update-many-apps", channels.copy(updates = listOf("Recipes", "Notes", "Weather Station", "Total Widget")), 300, 480,
+        "update-many-apps", channels.copy(updates = listOf("Recipes", "Notes", "Weather Station", "Eddi Station")), 300, 480,
         "Update 4 apps",
     )
     /** The pop-up behind that button, halfway through. */
@@ -288,7 +288,7 @@ class WidgetPreviewTest {
         draw("channels", channels, 370, 480, "Claude weekly", "ElevenLabs monthly", "Home", "Budget")
     @Test fun drawChannelsSmall() = draw("channels-small", channels, 370, 220, "Claude weekly", "Home")
     @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude", "58%", "ElevenLabs monthly", "6:06 PM", REFRESH)
-    @Test fun drawNarrowest() = draw("narrowest", channels, 180, 360, "Claude", "6:06 PM", REFRESH, "Search in Nova", "Open Total Widget")
+    @Test fun drawNarrowest() = draw("narrowest", channels, 180, 360, "Claude", "6:06 PM", REFRESH, "Search in Nova", "Open Eddi Station")
     @Test fun drawShort() = draw("short", full, 370, 200, "Claude 5-hour", "31%")
     @Test fun drawNotConnected() =
         draw("not-connected", notConnected, 370, 380, "Claude weekly", "Manus", "Tap to connect")

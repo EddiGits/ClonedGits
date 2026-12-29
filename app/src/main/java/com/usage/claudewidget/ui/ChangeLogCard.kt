@@ -14,12 +14,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.usage.claudewidget.R
+
+/** Stands for the app's name in a line. */
+private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
     "1.10" to listOf(
-        "New name: Total Widget",
+        "New name: $APP",
         "Updates of your other apps show on the widget by name; a tap opens them in a pop-up",
         "Live battery and ring volume lines, red when low as in Alert Bars; each has a switch and a limit",
         "A tap on the ring volume line sets it to 80%",
@@ -72,7 +77,7 @@ fun ChangeLogCard() {
             Text(if (open) "What's new ▴" else "What's new in ${CHANGES.first().first} ▾", style = MaterialTheme.typography.titleMedium)
             if (open) CHANGES.forEach { (version, lines) ->
                 Text(version, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-                lines.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+                lines.forEach { Text("• ${it.replace(APP, LocalContext.current.getString(R.string.app_name))}", style = MaterialTheme.typography.bodyMedium) }
             }
         }
     }

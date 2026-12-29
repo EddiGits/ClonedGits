@@ -11,6 +11,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
+import com.usage.claudewidget.R
 import com.usage.claudewidget.data.AuthState
 import com.usage.claudewidget.data.ChannelImages
 import com.usage.claudewidget.data.Storage
@@ -142,6 +143,7 @@ private object StateReader {
             ringLow = s.ringLow,
             timeRed = s.timeRed,
             showClaude = claude,
+            appName = context.getString(R.string.app_name),
             claudeName = s.rowName(CLAUDE) ?: "Claude",
             mode = s.displayMode,
             needsLogin = !s.isLoggedIn || s.authState == AuthState.NEEDS_LOGIN,
