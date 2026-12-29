@@ -36,10 +36,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.usage.claudewidget.data.ChannelFinder
 import com.usage.claudewidget.data.ChannelImages
 import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.data.ChannelLinks
+import com.usage.claudewidget.data.ClaudeListFinder
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.widget.UsageWidget
 import kotlinx.coroutines.Dispatchers
@@ -108,15 +108,15 @@ fun ChannelsCard(signedIn: Boolean, lookNow: Boolean) {
         looking = true
         message = "Looking for your channels on claude.ai…"
         try {
-            message = when (val r = ChannelFinder.find(activity)) {
-                is ChannelFinder.Result.Found -> {
+            message = when (val r = ClaudeListFinder.CHANNELS.find(activity)) {
+                is ClaudeListFinder.Result.Found -> {
                     storage.foundChannels = r.links
                     offered = allChannels(storage)
                     if (saved.isEmpty()) ticked = r.links.take(ChannelLinks.MAX).map { it.url }.toSet()
                     "Found ${r.links.size}. Tick the ones you want, then save."
                 }
-                ChannelFinder.Result.NeedsLogin -> "Sign in to Claude above first, then try again."
-                is ChannelFinder.Result.Nothing ->
+                ClaudeListFinder.Result.NeedsLogin -> "Sign in to Claude above first, then try again."
+                is ClaudeListFinder.Result.Nothing ->
                     "Found no channels on claude.ai. You can paste them below instead. (${r.detail})"
             }
         } finally {

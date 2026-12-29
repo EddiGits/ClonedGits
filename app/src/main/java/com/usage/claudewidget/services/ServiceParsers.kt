@@ -1,6 +1,8 @@
 package com.usage.claudewidget.services
 
 import org.json.JSONObject
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.Locale
 
 /** Pure response parsing, free of Android classes so it can be unit-tested on the JVM. */
@@ -23,10 +25,11 @@ object ServiceParsers {
         return ServiceSnapshot(
             meters = listOf(
                 Meter(
-                    label = "ElevenLabs credits",
+                    label = "ElevenLabs monthly",
                     usedPct = percent(used, month),
                     value = "${short((month - used).coerceAtLeast(0.0))} left",
                     resetsAtEpochMs = reset,
+                    periodMs = monthBefore(reset),
                 )
             ),
             detail = "${credits(used)} of this month's ${credits(month)} used" +
@@ -56,10 +59,15 @@ object ServiceParsers {
         val periodEnd = seconds(o.number("current_period_end"))
         val nextRefresh = seconds(o.number("next_refresh_time"))
 
+        // An ended plan can report a past date, so only future times count.
+        val byMonth = periodEnd > now
+        val reset = listOf(periodEnd, nextRefresh).firstOrNull { it > now } ?: 0L
+        val interval = o.text("refresh_interval")
+
         val parts = buildList {
             if (monthly > 0) add("monthly ${credits(periodic)} of ${credits(monthly)}")
             if (maxRefresh > 0) {
-                val every = o.text("refresh_interval") ?: "refresh"
+                val every = interval ?: "refresh"
                 add("$every ${credits(refresh)} of ${credits(maxRefresh)}")
             }
             o.number("addon_credits")?.takeIf { it > 0 }?.let { add("add-on ${credits(it)}") }
@@ -69,12 +77,21 @@ object ServiceParsers {
         return ServiceSnapshot(
             meters = listOf(
                 Meter(
-                    label = "Manus credits",
+                    label = when {
+                        byMonth -> "Manus monthly"
+                        reset > 0L && interval != null -> "Manus $interval"
+                        else -> "Manus credits"
+                    },
                     // Only a monthly quota gives the bar something to be a share of.
                     usedPct = if (monthly > 0) percent(monthly - periodic, monthly) else null,
                     value = "${short(total)} left",
-                    // An ended plan can report a past date, so only future times count.
-                    resetsAtEpochMs = listOf(periodEnd, nextRefresh).firstOrNull { it > now } ?: 0L,
+                    resetsAtEpochMs = reset,
+                    periodMs = when {
+                        byMonth -> monthBefore(reset)
+                        interval == "daily" -> DAY_MS
+                        interval == "weekly" -> 7 * DAY_MS
+                        else -> 0L
+                    },
                 )
             ),
             detail = if (parts.isEmpty()) "" else "Left: " + parts.joinToString(" · "),
@@ -116,6 +133,7 @@ object ServiceParsers {
                 label = "$name ${windowLabel(w.number("limit_window_seconds"))}".trim(),
                 usedPct = used.toFloat().coerceIn(0f, 100f),
                 resetsAtEpochMs = seconds(w.number("reset_at")),
+                periodMs = seconds(w.number("limit_window_seconds")),
             )
         }
 
@@ -169,6 +187,13 @@ object ServiceParsers {
             else -> "$n"
         }
     }
+
+    private const val DAY_MS = 86_400_000L
+
+    /** Length of the calendar month that ends at [end]. */
+    private fun monthBefore(end: Long): Long =
+        if (end <= 0L) 0L
+        else end - Instant.ofEpochMilli(end).atZone(ZoneOffset.UTC).minusMonths(1).toInstant().toEpochMilli()
 
     private fun percent(part: Double, whole: Double): Float =
         if (whole <= 0) 100f else (part / whole * 100).coerceIn(0.0, 100.0).toFloat()

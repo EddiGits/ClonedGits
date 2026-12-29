@@ -13,7 +13,7 @@ data class ChannelLink(val name: String, val url: String)
 object ChannelLinks {
     const val MAX = 12
     private val ADDRESS = Regex("""https://claude\.ai/messages/[A-Za-z0-9_-]+""")
-    private val CHANNEL_ID = Regex("chan_[A-Za-z0-9]+")
+    private val ID = Regex("[a-z]+_[A-Za-z0-9]+")
     private val LIST_MARK = Regex("""^\s*(?:[-*•]|\d+[.)])\s+""")
 
     class Parsed(val links: List<ChannelLink>, /** 1-based numbers of the lines that didn't fit. */ val badLines: List<Int>)
@@ -34,12 +34,12 @@ object ChannelLinks {
     }
 
     /** Turns the page reader's [[id, name], ...] into links; anything odd is left out. */
-    fun fromPage(pairs: JSONArray): List<ChannelLink> = (0 until pairs.length()).mapNotNull { i ->
+    fun fromPage(pairs: JSONArray, folder: String = "messages", idStart: String = "chan_"): List<ChannelLink> = (0 until pairs.length()).mapNotNull { i ->
         val pair = pairs.optJSONArray(i) ?: return@mapNotNull null
         val id = pair.optString(0)
         val name = cleanName(pair.optString(1))
-        if (!CHANNEL_ID.matches(id) || name.isEmpty()) null
-        else ChannelLink(name, "https://claude.ai/messages/$id")
+        if (!id.startsWith(idStart) || !ID.matches(id) || name.isEmpty()) null
+        else ChannelLink(name, "https://claude.ai/$folder/$id")
     }.distinctBy { it.url }
 
     /**

@@ -18,6 +18,8 @@ interface UsageService {
     /** Stable key for storage. */
     val id: String
     val title: String
+    /** What its rows' labels start with, before "weekly" or "monthly"; the user can change it. */
+    val rowName: String get() = title
     val barColorRes: Int
     /** Opened when a row of this service is tapped. */
     val usageUrl: String

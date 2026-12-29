@@ -1,7 +1,18 @@
 package com.usage.claudewidget.widget
 
-/** A reset time for the widget. [soon] gives it its own color. */
-data class ResetTime(val text: String, val soon: Boolean = false)
+/**
+ * A reset time for the widget. [soon] gives it its own color. [left] is the longer text of the time
+ * mode, and [leftPct] the share of the period still to come, null when its length is unknown.
+ */
+data class ResetTime(
+    val text: String,
+    val soon: Boolean = false,
+    val left: String = text,
+    val leftPct: Int? = null,
+)
+
+/** What each row of the widget shows. */
+enum class DisplayMode { USAGE, TIME, BOTH }
 
 object TimeFmt {
     private const val HOUR_MS = 3_600_000L
@@ -30,10 +41,20 @@ object TimeFmt {
      * The widget's reset time, null when unknown. It is soon in the last day, when it starts to
      * count in hours, or in the last hour for a [shortLimit], which always resets within a day.
      */
-    fun resetTime(resetEpochMs: Long, now: Long, shortLimit: Boolean = false): ResetTime? =
-        shortResetsIn(resetEpochMs, now)?.let {
-            ResetTime(it, soon = resetEpochMs - now < if (shortLimit) HOUR_MS else 24 * HOUR_MS)
-        }
+    fun resetTime(
+        resetEpochMs: Long,
+        now: Long,
+        shortLimit: Boolean = false,
+        periodMs: Long = 0L,
+    ): ResetTime? = shortResetsIn(resetEpochMs, now)?.let {
+        val left = resetEpochMs - now
+        ResetTime(
+            text = it,
+            soon = left < if (shortLimit) HOUR_MS else 24 * HOUR_MS,
+            left = resetsIn(resetEpochMs, now),
+            leftPct = if (periodMs <= 0L) null else (left * 100 / periodMs).coerceIn(0, 100).toInt(),
+        )
+    }
 
     /** Whether a row's name, e.g. "ChatGPT 5-hour", is that of a limit that lasts a day at most. */
     fun isShortLimit(label: String): Boolean = label.endsWith("-hour") || label.endsWith("daily")

@@ -46,6 +46,8 @@ class ApiCreditParsersTest {
         assertEquals("$87.50 left", m.figure(preferNumber = true))
         assertEquals("13%", m.figure(preferNumber = false))
         assertEquals((s + 20 * day) * 1000, m.resetsAtEpochMs)
+        assertEquals(30 * day * 1000, m.periodMs)
+        assertEquals("ChatGPT API monthly", m.label)
     }
 
     @Test fun openAiWithoutMonthlyGrantShowsNothing() {

@@ -15,11 +15,12 @@ import org.json.JSONArray
 import kotlin.coroutines.resume
 
 /**
- * Reads the names and addresses of the user's channels from claude.ai/messages, in the app's own
- * signed-in WebView. There is no public way to ask for them, so this looks at the links the page
- * shows and at the data the page itself loads. It only reads; it never clicks or sends anything.
+ * Reads names and addresses from a list on claude.ai, in the app's own signed-in WebView. There is
+ * no public way to ask for them, so this looks at the links the page shows and at the data the
+ * page itself loads. It only reads; it never clicks or sends anything. An item's address is
+ * claude.ai/[folder]/[idStart]… and the list is at claude.ai/[folder].
  */
-object ChannelFinder {
+class ClaudeListFinder(private val folder: String, private val idStart: String) {
 
     sealed interface Result {
         data class Found(val links: List<ChannelLink>) : Result
@@ -28,9 +29,7 @@ object ChannelFinder {
         data class Nothing(val detail: String) : Result
     }
 
-    private const val PAGE = "${Const.BASE}/messages"
-    private const val TRIES = 35
-    private const val SETTLED = 4
+    private val page = "${Const.BASE}/$folder"
 
     suspend fun find(activity: Activity): Result = withContext(Dispatchers.Main) {
         val density = activity.resources.displayMetrics.density
@@ -57,16 +56,16 @@ object ChannelFinder {
         storage.userAgent?.let { webView.settings.userAgentString = it }
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                view.evaluateJavascript(LISTEN, null)
+                view.evaluateJavascript(listen, null)
             }
         }
-        webView.loadUrl(PAGE)
+        webView.loadUrl(page)
 
         var last: Page? = null
         var same = 0
         repeat(TRIES) {
             delay(1_000)
-            val page = decode(evaluate(webView, READ)) ?: return@repeat
+            val page = decode(evaluate(webView, read)) ?: return@repeat
             if (page.path.startsWith("/login")) return Result.NeedsLogin
             same = if (page.links == last?.links) same + 1 else 0
             last = page
@@ -82,7 +81,7 @@ object ChannelFinder {
 
     private fun decode(raw: String): Page? = try {
         val a = JSONArray(raw)
-        Page(a.getString(0), a.getInt(1), a.getInt(2), ChannelLinks.fromPage(a.getJSONArray(3)))
+        Page(a.getString(0), a.getInt(1), a.getInt(2), ChannelLinks.fromPage(a.getJSONArray(3), folder, idStart))
     } catch (_: Exception) {
         null
     }
@@ -91,14 +90,14 @@ object ChannelFinder {
         webView.evaluateJavascript(script) { if (cont.isActive) cont.resume(it ?: "null") }
     }
 
-    /** Notes channels in the answers the page loads for itself. Safe to run more than once. */
-    internal val LISTEN = """
+    /** Notes items in the answers the page loads for itself. Safe to run more than once. */
+    internal val listen = """
         (function () {
           if (location.hostname !== 'claude.ai' || window.__aiUsage) return;
           var seen = window.__aiUsage = { names: {}, answers: 0 };
           function walk(o, depth) {
             if (!o || typeof o !== 'object' || depth > 8) return;
-            if (typeof o.id === 'string' && /^chan_[A-Za-z0-9]+$/.test(o.id)) {
+            if (typeof o.id === 'string' && /^$idStart[A-Za-z0-9]+$/.test(o.id)) {
               var n = o.name || o.display_name || o.title;
               if (typeof n === 'string' && n.trim()) seen.names[o.id] = n.trim();
             }
@@ -119,8 +118,8 @@ object ChannelFinder {
         })();
     """.trimIndent()
 
-    /** The page's channel links in order, then any that only its data mentioned. */
-    internal val READ = """
+    /** The page's own links in order, then any that only its data mentioned. */
+    internal val read = """
         (function () {
           if (location.hostname !== 'claude.ai') return null;
           var seen = window.__aiUsage || { names: {}, answers: 0 };
@@ -136,7 +135,7 @@ object ChannelFinder {
           }
           for (var i = 0; i < anchors.length; i++) {
             var a = anchors[i];
-            var m = a.hostname === 'claude.ai' && /^\/messages\/(chan_[A-Za-z0-9]+)\/?$/.exec(a.pathname);
+            var m = a.hostname === 'claude.ai' && /^\/$folder\/($idStart[A-Za-z0-9]+)\/?$/.exec(a.pathname);
             if (!m || done[m[1]]) continue;
             var name = seen.names[m[1]] || firstText(a) || a.getAttribute('aria-label') || '';
             if (!name || /^https?:/.test(name)) continue;
@@ -149,4 +148,12 @@ object ChannelFinder {
           return [location.pathname, anchors.length, seen.answers, out];
         })();
     """.trimIndent()
+
+    companion object {
+        private const val TRIES = 35
+        private const val SETTLED = 4
+
+        val CHANNELS = ClaudeListFinder("messages", "chan_")
+        val SESSIONS = ClaudeListFinder("code", "session_")
+    }
 }

@@ -12,4 +12,5 @@
     <color name="bar_high">#FFE0A000</color>
     <color name="bar_nearly_out">#FFD6322D</color>
     <color name="reset_soon">#FF1A7F37</color>
+    <color name="bar_time">#FF3A3A38</color>
 </resources>

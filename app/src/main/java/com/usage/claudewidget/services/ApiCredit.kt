@@ -184,6 +184,7 @@ abstract class ApiCredit : UsageService {
 object ClaudeApiCredit : ApiCredit() {
     override val id = "claude_api"
     override val title = "Claude API credit"
+    override val rowName = "Claude API"
     override val barColorRes = R.color.accent
     override val usageUrl = "https://platform.claude.com/spending/billing"
     override val pageHost = "platform.claude.com"
@@ -204,6 +205,7 @@ object ClaudeApiCredit : ApiCredit() {
 object ChatGptApiCredit : ApiCredit() {
     override val id = "openai_api"
     override val title = "ChatGPT API credit"
+    override val rowName = "ChatGPT API"
     override val barColorRes = R.color.bar_chatgpt
     override val usageUrl = "https://platform.openai.com/settings/organization/billing/credit-grants"
     override val pageHost = "platform.openai.com"

@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.usage.claudewidget.services.ServiceSnapshot
+import com.usage.claudewidget.widget.DisplayMode
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -112,6 +113,25 @@ class Storage private constructor(
 
     fun setShown(id: String, value: Boolean) =
         snapshot.edit().putBoolean("show_$id", value).apply()
+
+    /** Name the user gave a service's rows; null while it has its own. */
+    fun rowName(id: String): String? = snapshot.getString("name_$id", null)
+
+    fun setRowName(id: String, value: String?) =
+        snapshot.edit().putString("name_$id", value).apply()
+
+    var displayMode: DisplayMode
+        get() = DisplayMode.entries.getOrElse(snapshot.getInt("mode", 0)) { DisplayMode.USAGE }
+        set(v) = snapshot.edit().putInt("mode", v.ordinal).apply()
+
+    /** The user's Claude Code sessions in their groups. Encrypted, since the addresses are private. */
+    var sessions: SessionBook
+        get() = SessionBook.fromJson(secure.getString("sessions", null))
+        set(v) = secure.edit().putString("sessions", v.toJson()).apply()
+
+    var sessionsLookedAt: Long
+        get() = snapshot.getLong("sessions_looked", 0L)
+        set(v) = snapshot.edit().putLong("sessions_looked", v).apply()
 
     /** When a service was last asked, whether or not it answered. */
     fun serviceTriedAt(id: String): Long = snapshot.getLong("svc_${id}_tried", 0L)

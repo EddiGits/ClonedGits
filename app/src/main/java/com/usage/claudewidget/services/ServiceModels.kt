@@ -14,6 +14,8 @@ data class Meter(
     val value: String? = null,
     /** Absolute time of the next reset or refill; 0 = unknown. */
     val resetsAtEpochMs: Long = 0L,
+    /** Length of the period that ends then; 0 = unknown. */
+    val periodMs: Long = 0L,
 ) {
     /**
      * The headline figure: the percent used, or [value] where the user prefers the number left or
@@ -62,6 +64,7 @@ data class ServiceSnapshot(
         private fun encode(m: Meter): JSONObject = JSONObject()
             .put("label", m.label)
             .put("reset", m.resetsAtEpochMs)
+            .put("period", m.periodMs)
             .putOpt("used", m.usedPct?.toDouble())
             .putOpt("value", m.value)
 
@@ -70,6 +73,7 @@ data class ServiceSnapshot(
             usedPct = if (m.has("used")) m.getDouble("used").toFloat() else null,
             value = if (m.has("value")) m.getString("value") else null,
             resetsAtEpochMs = m.getLong("reset"),
+            periodMs = m.optLong("period", 0L),
         )
     }
 }

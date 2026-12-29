@@ -35,7 +35,7 @@ object ApiCreditParsers {
         return ServiceSnapshot(
             meters = listOf(
                 Meter(
-                    label = "Claude API credit",
+                    label = "Claude API monthly",
                     // More than a month's credit means other money is in the balance too.
                     usedPct = if (left > CLAUDE_MONTH) null else percent(CLAUDE_MONTH - left, CLAUDE_MONTH),
                     value = "${dollars(left)} left",
@@ -57,6 +57,7 @@ object ApiCreditParsers {
         var granted = 0.0
         var used = 0.0
         var expires = Long.MAX_VALUE
+        var length = 0L
         for (i in 0 until data.length()) {
             val g = data.optJSONObject(i) ?: continue
             val amount = (g.opt("grant_amount") as? Number)?.toDouble() ?: continue
@@ -66,16 +67,20 @@ object ApiCreditParsers {
             if (now !in from until to || to - from > 40 * DAY_MS) continue
             granted += amount
             used += spent
-            expires = minOf(expires, to)
+            if (to < expires) {
+                expires = to
+                length = to - from
+            }
         }
         if (granted <= 0) return null
         return ServiceSnapshot(
             meters = listOf(
                 Meter(
-                    label = "ChatGPT API credit",
+                    label = "ChatGPT API monthly",
                     usedPct = percent(used, granted),
                     value = "${dollars((granted - used).coerceAtLeast(0.0))} left",
                     resetsAtEpochMs = expires,
+                    periodMs = length,
                 )
             ),
             detail = "${dollars(used)} of ${dollars(granted)} used",

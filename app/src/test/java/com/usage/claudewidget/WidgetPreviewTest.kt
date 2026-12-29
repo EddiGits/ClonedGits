@@ -23,6 +23,7 @@ import androidx.glance.appwidget.provideContent
 import androidx.test.core.app.ApplicationProvider
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.widget.ChannelChip
+import com.usage.claudewidget.widget.DisplayMode
 import com.usage.claudewidget.widget.ExtraMeter
 import com.usage.claudewidget.widget.ResetTime
 import com.usage.claudewidget.widget.ServiceMeter
@@ -64,17 +65,17 @@ class WidgetPreviewTest {
     private val full = WidgetState(
         needsLogin = false, hasData = true,
         fiveHourPct = 31, fiveHourResets = ResetTime("3h"),
-        sevenDayPct = 58, sevenDayResets = ResetTime("4d"), updated = "6:06 PM",
-        extras = listOf(ExtraMeter("Fable", 75, ResetTime("4d"))),
+        sevenDayPct = 58, sevenDayResets = ResetTime("4d", left = "4d 6h", leftPct = 61), updated = "6:06 PM",
+        extras = listOf(ExtraMeter("Fable", 75, ResetTime("4d", left = "4d 6h", leftPct = 61))),
         stale = false,
         services = listOf(
             rows(
                 "chatgpt", null,
-                ServiceMeter("ChatGPT 5-hour", "12%", 12, ResetTime("2h")),
-                ServiceMeter("ChatGPT weekly", "93%", 93, ResetTime("5d")),
+                ServiceMeter("ChatGPT 5-hour", "12%", 12, ResetTime("2h", left = "2h 10m", leftPct = 43)),
+                ServiceMeter("ChatGPT weekly", "93%", 93, ResetTime("5d", left = "5d 2h", leftPct = 73)),
             ),
-            rows("manus", null, ServiceMeter("Manus credits", "66%", 66, ResetTime("12d"))),
-            rows("elevenlabs", null, ServiceMeter("ElevenLabs credits", "16%", 16, ResetTime("12d"))),
+            rows("manus", null, ServiceMeter("Manus monthly", "66%", 66, ResetTime("12d", left = "12d 3h", leftPct = 40))),
+            rows("elevenlabs", null, ServiceMeter("ElevenLabs monthly", "16%", 16, ResetTime("12d", left = "12d 3h", leftPct = 40))),
         ),
         anyService = true,
     )
@@ -101,10 +102,10 @@ class WidgetPreviewTest {
     @Test fun drawWide() = draw(
         "wide", full, 370, 480,
         "Checked 6:06 PM", "Claude 5-hour", "Claude weekly",
-        "ChatGPT weekly", "Resets in 5d · ", "93%", "Manus credits", "ElevenLabs credits", "16%",
+        "ChatGPT weekly", "Resets in 5d · ", "93%", "Manus monthly", "ElevenLabs monthly", "16%",
     )
     @Test fun drawWithoutBar() =
-        draw("no-bar", channels.copy(bottomBar = false), 300, 420, "All models", "Fable", "ElevenLabs credits", "Home", "Checked 6:06 PM")
+        draw("no-bar", channels.copy(bottomBar = false), 300, 420, "All models", "Fable", "ElevenLabs monthly", "Home", "Checked 6:06 PM")
     @Test fun drawOldFigures() = draw(
         "old-figures",
         full.copy(claudeOldAsOf = "2:10 PM", services = full.services.map { it.copy(oldAsOf = "1:55 PM") }),
@@ -133,26 +134,36 @@ class WidgetPreviewTest {
         draw("twelve-channels", twelve, 300, 480, "A", "J", "K", "L")
     }
     @Test fun drawWithCredits() {
-        val credits = rows("claude_api", null, ServiceMeter("Claude API credit", "$152 left", 24, null))
-        val more = rows("openai_api", null, ServiceMeter("ChatGPT API credit", "13%", 13, ResetTime("20d")))
+        val credits = rows("claude_api", null, ServiceMeter("Claude API monthly", "$152 left", 24, null))
+        val more = rows("openai_api", null, ServiceMeter("ChatGPT API monthly", "13%", 13, ResetTime("20d")))
         draw(
             "credits", full.copy(showClaude = false, services = full.services + credits + more), 370, 480,
-            "Claude API credit", "$152 left", "ChatGPT API credit", "13%",
+            "Claude API monthly", "$152 left", "ChatGPT API monthly", "13%",
         )
     }
+    @Test fun drawTimeMode() = draw(
+        "mode-time", full.copy(fiveHourPct = null, mode = DisplayMode.TIME, claudeName = "Mine"), 300, 480,
+        "Mine weekly", "4d 6h left", "12d 3h left",
+    )
+    @Test fun drawBothModes() = draw(
+        "mode-both", full.copy(fiveHourPct = null, mode = DisplayMode.BOTH), 300, 480,
+        "Claude weekly", "58%", "Resets in 4d · ",
+    )
+    @Test @Config(sdk = [34], qualifiers = "+night") fun drawBothModesNight() =
+        draw("mode-both-night", full.copy(fiveHourPct = null, mode = DisplayMode.BOTH), 300, 480, "ElevenLabs monthly")
     @Test fun drawPhoneWidth() =
         draw("phone-width", full, 300, 480, "Claude weekly", "Resets in 4d · ", "58%", "Resets in 12d · ", "16%")
     @Test fun drawChannels() =
-        draw("channels", channels, 370, 480, "Claude · Fable", "ElevenLabs credits", "Home", "Budget")
+        draw("channels", channels, 370, 480, "Claude · Fable", "ElevenLabs monthly", "Home", "Budget")
     @Test fun drawChannelsSmall() = draw("channels-small", channels, 370, 220, "Claude · All models", "Home")
-    @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude", "58%", "ElevenLabs credits")
+    @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude", "58%", "ElevenLabs monthly")
     @Test fun drawShort() = draw("short", full, 370, 200, "Claude 5-hour", "31%")
     @Test fun drawNotConnected() =
         draw("not-connected", notConnected, 370, 380, "Claude weekly", "Manus", "Tap to connect")
     @Test fun drawWithoutClaude() = draw("without-claude", mixed, 370, 340, "Claude", "Tap to sign in", "ChatGPT weekly")
     @Test fun drawTiny() = draw("tiny", full, 80, 80, "Week", "58%")
     @Test @Config(sdk = [34], qualifiers = "+night") fun drawNight() =
-        draw("channels-night", channels, 370, 480, "ElevenLabs credits")
+        draw("channels-night", channels, 370, 480, "ElevenLabs monthly")
 
     private fun draw(name: String, state: WidgetState, w: Int, h: Int, vararg expected: String) = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()

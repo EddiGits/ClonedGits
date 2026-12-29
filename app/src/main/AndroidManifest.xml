@@ -26,6 +26,16 @@
             </intent-filter>
         </activity>
 
+        <!-- A window over the home screen, in a task of its own so the app doesn't come with it. -->
+        <activity
+            android:name=".ui.SessionsActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@style/Theme.ClaudeUsage.Popup"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".auth.LoginActivity"
             android:exported="false"

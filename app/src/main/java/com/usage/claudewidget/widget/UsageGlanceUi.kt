@@ -41,6 +41,7 @@ import android.net.Uri
 import com.usage.claudewidget.R
 import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.ui.MainActivity
+import com.usage.claudewidget.ui.SessionsActivity
 
 /** Immutable view state handed to the composable; assembled from Storage on each render. */
 data class WidgetState(
@@ -60,6 +61,8 @@ data class WidgetState(
     /** Claude's weekly row is open: All models and Fable each have a row. */
     val claudeExpanded: Boolean = false,
     val showClaude: Boolean = true,
+    val claudeName: String = "Claude",
+    val mode: DisplayMode = DisplayMode.USAGE,
     /** When the figures were fetched, ready to show; null before the first fetch. */
     val updated: String? = null,
     /** Like [ServiceRows.oldAsOf], for Claude's rows. */
@@ -174,11 +177,10 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
     // On a short widget the channels go to the end of the list, so the figures keep their room.
     val pinned = height >= 170.dp
     val inner = width - EDGE * 2
-    val refresh = actionRunCallback<RefreshAction>()
     val openApp = actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))
     Column(modifier = GlanceModifier.fillMaxSize()) {
         val rows = buildList {
-            addAll(usageRows(s, width, refresh, openApp))
+            addAll(usageRows(s, width, openApp))
             if (s.channels.isNotEmpty() && !pinned) add { ChannelRow(s.channels, inner) }
         }
         if (scrolls) {
@@ -203,75 +205,98 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
     }
 }
 
+/** One row before it's drawn: a figure, or a [message] in its place. */
+private class UsageRow(
+    val name: String,
+    val onTap: Action,
+    val message: String? = null,
+    val value: String = "",
+    val barPct: Int? = null,
+    val resets: ResetTime? = null,
+    val oldAsOf: String? = null,
+    val color: ColorProvider = accent,
+    /** Adds the arrow that opens or closes the row's details; null when it has none. */
+    val opened: Boolean? = null,
+)
+
 /** Claude's rows, then those of every other service, each with its own tap action. */
-private fun usageRows(
-    s: WidgetState,
-    width: Dp,
-    refresh: Action,
-    openApp: Action,
-): List<@Composable () -> Unit> = buildList {
+private fun usageRows(s: WidgetState, width: Dp, openApp: Action): List<@Composable () -> Unit> {
+    val rows = claudeRows(s, width, openApp) + s.services.flatMap { service ->
+        if (service.message != null) {
+            listOf(UsageRow(service.title, openApp, message = service.message))
+        } else {
+            val open = actionRunCallback<OpenServiceAction>(
+                actionParametersOf(OpenServiceAction.URL to service.url)
+            )
+            service.meters.map { m ->
+                UsageRow(
+                    m.label, open, value = m.value, barPct = m.barPct, resets = m.resets,
+                    oldAsOf = service.oldAsOf, color = ColorProvider(service.barColorRes),
+                )
+            }
+        }
+    }
+    val room = width.value - EDGE.value * 2
+    // The same wording in every row: the long one only where all of them have the space.
+    val long = rows.all { it.message != null || textWidth(it, "Resets in ") <= room }
+    return rows.map { row ->
+        @Composable {
+            ListRow(row.onTap) {
+                if (row.message != null) MessageRow(row.name, row.message) else MeterRow(row, s.mode, room, long)
+            }
+        }
+    }
+}
+
+private fun claudeRows(s: WidgetState, width: Dp, openApp: Action): List<UsageRow> = buildList {
+    val claude = s.claudeName
     when {
         !s.showClaude -> if (s.services.isEmpty()) {
-            add { ListRow(openApp) { MessageRow("AI Usage", "Tap to choose what to show") } }
+            add(UsageRow("AI Usage", openApp, message = "Tap to choose what to show"))
         }
-        s.needsLogin -> add { ListRow(openApp) { MessageRow("Claude", "Tap to sign in") } }
-        !s.hasData -> add { ListRow(refresh) { MessageRow("Claude", "Waiting for first update") } }
+        s.needsLogin -> add(UsageRow(claude, openApp, message = "Tap to sign in"))
+        !s.hasData -> add(UsageRow(claude, actionRunCallback<RefreshAction>(), message = "Waiting for first update"))
         else -> {
             // Tapping a row opens Claude's usage page, except on the arrow and the name beside it.
             val usagePage = actionRunCallback<OpenClaudeUsageAction>()
-            val open = s.claudeExpanded && s.extras.isNotEmpty()
-            val claude = if (width >= FULL_TEXT_MIN_WIDTH) "Claude · " else ""
-            s.fiveHourPct?.let { pct ->
-                add {
-                    ListRow(refresh) {
-                        MeterRow("Claude 5-hour", "$pct%", pct, s.fiveHourResets, s.claudeOldAsOf, width)
-                    }
-                }
-            }
-            add {
-                ListRow(usagePage) {
-                    MeterRow(
-                        when {
-                            open -> "${claude}All models"
-                            width >= WIDE_MIN_WIDTH -> "Claude weekly"
-                            else -> "Claude"
-                        },
-                        "${s.sevenDayPct}%", s.sevenDayPct, s.sevenDayResets, s.claudeOldAsOf, width,
-                        opened = open.takeIf { s.extras.isNotEmpty() },
+            s.fiveHourPct?.let {
+                add(
+                    UsageRow(
+                        "$claude 5-hour", usagePage, value = "$it%", barPct = it,
+                        resets = s.fiveHourResets, oldAsOf = s.claudeOldAsOf,
                     )
-                }
+                )
             }
-            if (open) {
-                s.extras.forEach { e ->
-                    add {
-                        ListRow(usagePage) {
-                            MeterRow("$claude${e.label}", "${e.pct}%", e.pct, e.resets, s.claudeOldAsOf, width)
-                        }
-                    }
-                }
-            }
-        }
-    }
-    s.services.forEach { service ->
-        if (service.message != null) {
-            add { ListRow(openApp) { MessageRow(service.title, service.message) } }
-        } else {
-            service.meters.forEach { m ->
-                add {
-                    ListRow(
-                        actionRunCallback<OpenServiceAction>(
-                            actionParametersOf(OpenServiceAction.URL to service.url)
-                        )
-                    ) {
-                        MeterRow(
-                            m.label, m.value, m.barPct, m.resets, service.oldAsOf, width,
-                            ColorProvider(service.barColorRes),
-                        )
-                    }
-                }
+            val open = s.claudeExpanded && s.extras.isNotEmpty()
+            val prefix = if (width >= FULL_TEXT_MIN_WIDTH) "$claude · " else ""
+            add(
+                UsageRow(
+                    name = when {
+                        open -> "${prefix}All models"
+                        width >= WIDE_MIN_WIDTH -> "$claude weekly"
+                        else -> claude
+                    },
+                    onTap = usagePage, value = "${s.sevenDayPct}%", barPct = s.sevenDayPct,
+                    resets = s.sevenDayResets, oldAsOf = s.claudeOldAsOf,
+                    opened = open.takeIf { s.extras.isNotEmpty() },
+                )
+            )
+            if (open) s.extras.forEach { e ->
+                add(
+                    UsageRow(
+                        "$prefix${e.label}", usagePage, value = "${e.pct}%", barPct = e.pct,
+                        resets = e.resets, oldAsOf = s.claudeOldAsOf,
+                    )
+                )
             }
         }
     }
+}
+
+/** Estimated width of a row's texts, as a widget can't measure them. */
+private fun textWidth(row: UsageRow, before: String): Float {
+    val reset = row.resets?.let { (before + it.text + " · ").length * 6.3f } ?: 0f
+    return row.name.length * 7.2f + reset + row.value.length * 8.2f + if (row.opened != null) 20f else 0f
 }
 
 /** Every channel in one row of equal buttons, then the plus that adds more. */
@@ -378,7 +403,7 @@ private fun BottomBar() {
     }
 }
 
-/** Slim last line, there with or without the bars above it: the last check, and the way into the app. */
+/** Slim last line, there with or without the rows above it: last check, sessions pop-up, settings. */
 @Composable
 private fun Strip(updated: String?, openApp: Action) {
     Row(
@@ -391,17 +416,24 @@ private fun Strip(updated: String?, openApp: Action) {
             modifier = GlanceModifier.defaultWeight(),
             maxLines = 1,
         )
-        Box(
-            modifier = GlanceModifier.size(width = 40.dp, height = 22.dp).clickable(openApp),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_settings),
-                contentDescription = "Open AI Usage",
-                modifier = GlanceModifier.size(16.dp),
-                colorFilter = ColorFilter.tint(quiet),
-            )
-        }
+        val sessions = Intent(LocalContext.current, SessionsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        StripIcon(R.drawable.ic_menu, "Claude Code sessions", actionStartActivity(sessions))
+        StripIcon(R.drawable.ic_settings, "Open AI Usage", openApp)
+    }
+}
+
+@Composable
+private fun StripIcon(iconRes: Int, contentDescription: String, onTap: Action) {
+    Box(
+        modifier = GlanceModifier.size(width = 44.dp, height = 22.dp).clickable(onTap),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Image(
+            provider = ImageProvider(iconRes),
+            contentDescription = contentDescription,
+            modifier = GlanceModifier.size(17.dp),
+            colorFilter = ColorFilter.tint(quiet),
+        )
     }
 }
 
@@ -425,40 +457,22 @@ private fun BarButton(iconRes: Int, contentDescription: String, tint: Boolean, o
     }
 }
 
-/** Fits the reset time to the space a row has: "Resets in 3d · ", "3d · ", or nothing. */
-private fun resetText(resets: ResetTime?, value: String, width: Dp): String? {
-    val percent = value.length <= 4 // "12%" leaves more room than "84,200 left"
-    return when {
-        resets == null -> null
-        width >= (if (percent) WIDE_MIN_WIDTH else FULL_TEXT_MIN_WIDTH) ->
-            if (resets.text == "now") "Resets now · " else "Resets in ${resets.text} · "
-        percent || width >= WIDE_MIN_WIDTH -> "${resets.text} · "
-        else -> null
-    }
-}
-
-/** Name on the left, quiet reset time and bold figure on the right, slim bar underneath. */
+/**
+ * Name on the left, quiet reset time and bold figure on the right, slim bar underneath. In the
+ * time mode the time left is the figure and the bar; both modes together put the two bars close.
+ */
 @Composable
-private fun MeterRow(
-    name: String,
-    value: String,
-    barPct: Int?,
-    resets: ResetTime?,
-    oldAsOf: String?,
-    width: Dp,
-    barColor: ColorProvider = accent,
-    /** Adds the arrow that opens or closes the row's details; null when it has none. */
-    opened: Boolean? = null,
-) {
+private fun MeterRow(row: UsageRow, mode: DisplayMode, room: Float, longReset: Boolean) {
+    val resets = row.resets
     Column(modifier = GlanceModifier.fillMaxWidth()) {
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // The name gives way first, so the figure is never pushed off the edge.
-            if (opened == null) {
+            if (row.opened == null) {
                 Text(
-                    name,
+                    row.name,
                     style = TextStyle(color = quiet, fontSize = 14.sp),
                     modifier = GlanceModifier.defaultWeight(),
                     maxLines = 1,
@@ -470,33 +484,57 @@ private fun MeterRow(
                         .clickable(actionRunCallback<ToggleClaudeAction>()),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(name, style = TextStyle(color = quiet, fontSize = 14.sp), maxLines = 1)
+                    Text(row.name, style = TextStyle(color = quiet, fontSize = 14.sp), maxLines = 1)
                     Image(
-                        provider = ImageProvider(if (opened) R.drawable.ic_collapse else R.drawable.ic_expand),
-                        contentDescription = if (opened) "Close Claude's limits" else "Show All models and Fable",
+                        provider = ImageProvider(if (row.opened) R.drawable.ic_collapse else R.drawable.ic_expand),
+                        contentDescription = if (row.opened) "Close Claude's limits" else "Show All models and Fable",
                         modifier = GlanceModifier.size(20.dp),
                         colorFilter = ColorFilter.tint(strong),
                     )
                 }
             }
-            if (oldAsOf != null) {
-                // An old figure matters more than when it resets.
-                Text("as of $oldAsOf · ", style = TextStyle(color = ColorProvider(R.color.stale), fontSize = 13.sp), maxLines = 1)
+            val soonColor = if (resets?.soon == true) ColorProvider(R.color.reset_soon) else null
+            if (mode == DisplayMode.TIME) {
+                Text(
+                    when {
+                        resets == null -> "No reset date"
+                        resets.text == "now" -> "Resets now"
+                        else -> "${resets.left} left"
+                    },
+                    style = TextStyle(color = soonColor ?: strong, fontWeight = FontWeight.Bold, fontSize = 14.sp),
+                    maxLines = 1,
+                )
             } else {
-                resetText(resets, value, width)?.let {
-                    val color = if (resets?.soon == true) ColorProvider(R.color.reset_soon) else quiet
-                    Text(it, style = TextStyle(color = color, fontSize = 13.sp), maxLines = 1)
+                val reset = when {
+                    // An old figure matters more than when it resets.
+                    row.oldAsOf != null -> "as of ${row.oldAsOf} · "
+                    resets == null -> null
+                    longReset -> if (resets.text == "now") "Resets now · " else "Resets in ${resets.text} · "
+                    textWidth(row, "") <= room -> "${resets.text} · "
+                    else -> null
                 }
+                if (reset != null) {
+                    val color = if (row.oldAsOf != null) ColorProvider(R.color.stale) else soonColor ?: quiet
+                    Text(reset, style = TextStyle(color = color, fontSize = 13.sp), maxLines = 1)
+                }
+                Text(
+                    row.value,
+                    style = TextStyle(color = strong, fontWeight = FontWeight.Bold, fontSize = 14.sp),
+                    maxLines = 1,
+                )
             }
-            Text(
-                value,
-                style = TextStyle(color = strong, fontWeight = FontWeight.Bold, fontSize = 14.sp),
-                maxLines = 1,
-            )
         }
-        if (barPct != null) {
-            Spacer(GlanceModifier.height(if (opened == null) 8.dp else 4.dp))
-            Bar(barPct, barColor)
+        val gap = if (row.opened == null) 8.dp else 4.dp
+        val usage = row.barPct.takeIf { mode != DisplayMode.TIME }
+        val time = resets?.leftPct.takeIf { mode != DisplayMode.USAGE }
+        if (usage != null) {
+            Spacer(GlanceModifier.height(gap))
+            Bar(usage, row.color)
+        }
+        if (time != null) {
+            Spacer(GlanceModifier.height(if (usage != null) 3.dp else gap))
+            // Beside the usage bar it has a color of its own, so the two can't be mixed up.
+            PlainBar(time, if (usage != null) ColorProvider(R.color.bar_time) else row.color)
         }
     }
 }
@@ -543,14 +581,22 @@ private fun CompactMeter(label: String, pct: Int) {
 
 @Composable
 private fun Bar(pct: Int, color: ColorProvider = accent) {
-    LinearProgressIndicator(
-        progress = (pct.coerceIn(0, 100)) / 100f,
-        modifier = GlanceModifier.fillMaxWidth().height(4.dp).cornerRadius(2.dp),
-        color = when (UsageLevel.of(pct)) {
+    PlainBar(
+        pct,
+        when (UsageLevel.of(pct)) {
             UsageLevel.NORMAL -> color
             UsageLevel.HIGH -> ColorProvider(R.color.bar_high)
             UsageLevel.NEARLY_OUT -> ColorProvider(R.color.bar_nearly_out)
         },
+    )
+}
+
+@Composable
+private fun PlainBar(pct: Int, color: ColorProvider) {
+    LinearProgressIndicator(
+        progress = (pct.coerceIn(0, 100)) / 100f,
+        modifier = GlanceModifier.fillMaxWidth().height(4.dp).cornerRadius(2.dp),
+        color = color,
         backgroundColor = barTrack(),
     )
 }

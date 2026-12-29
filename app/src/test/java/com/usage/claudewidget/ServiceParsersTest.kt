@@ -16,6 +16,8 @@ class ServiceParsersTest {
                "next_character_count_reset_unix":1799600000,"status":"active"}""", now,
         )
         val m = s.meters.single()
+        assertEquals("ElevenLabs monthly", m.label)
+        assertEquals(31 * 86_400_000L, m.periodMs)
         assertEquals("1.6M left", m.figure(preferNumber = true))
         assertEquals("20%", m.figure(preferNumber = false))
         assertEquals(1_799_600_000_000L, m.resetsAtEpochMs)
@@ -66,6 +68,7 @@ class ServiceParsersTest {
                "current_period_end":"1799600000"}""", now,
         )
         val m = s.meters.single()
+        assertEquals("Manus monthly", m.label)
         assertEquals("2.8k left", m.figure(preferNumber = true))
         assertEquals("66%", m.figure(preferNumber = false))
         assertEquals(65.775f, m.usedPct!!, 0.01f)
@@ -101,6 +104,7 @@ class ServiceParsersTest {
         )
         assertEquals(listOf("ChatGPT 5-hour", "ChatGPT weekly"), s.meters.map { it.label })
         assertEquals(listOf(12f, 43f), s.meters.map { it.usedPct })
+        assertEquals(listOf(5L, 168L), s.meters.map { it.periodMs / 3_600_000 })
         assertEquals("pro plan · Spark 5-hour 7% · extra credits 15", s.detail)
     }
 

@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.services.Services
+import com.usage.claudewidget.widget.DisplayMode
 import com.usage.claudewidget.widget.UsageWidget
 import kotlinx.coroutines.launch
 
@@ -32,13 +36,40 @@ fun WidgetCard(version: Int) {
     val storage = remember { Storage.get(context) }
     val scope = rememberCoroutineScope()
 
+    var renaming by remember { mutableStateOf<String?>(null) }
+
     fun changed() {
         scope.launch { UsageWidget.updateAll(context) }
     }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("Show on the widget", style = MaterialTheme.typography.titleMedium)
+            Text("Each row shows", style = MaterialTheme.typography.titleMedium)
+            var mode by remember { mutableStateOf(storage.displayMode) }
+            listOf(
+                DisplayMode.USAGE to "Usage",
+                DisplayMode.TIME to "Time left until the reset",
+                DisplayMode.BOTH to "Both, one bar under the other",
+            ).forEach { (value, title) ->
+                fun choose() {
+                    mode = value
+                    storage.displayMode = value
+                    changed()
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { choose() },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = mode == value, onClick = { choose() })
+                    Text(title)
+                }
+            }
+
+            Text(
+                "Show on the widget",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 12.dp),
+            )
             (listOf(UsageWidget.CLAUDE to "Claude") + Services.ALL.map { it.id to it.title }).forEach { (id, title) ->
                 var on by remember(version) {
                     mutableStateOf(Services.byId(id)?.isShown(storage) ?: storage.shownChoice(id) ?: true)
@@ -53,7 +84,27 @@ fun WidgetCard(version: Int) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(checked = on, onCheckedChange = { set(it) })
-                    Text(title)
+                    Text(title, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { renaming = if (renaming == id) null else id }) { Text("Rename") }
+                }
+                if (renaming == id) {
+                    val own = Services.byId(id)?.rowName ?: "Claude"
+                    var name by remember { mutableStateOf(storage.rowName(id) ?: own) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it.take(24) },
+                            label = { Text("Name, before weekly or monthly") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        )
+                        // Empty brings the own name back.
+                        TextButton(onClick = {
+                            storage.setRowName(id, name.trim().takeIf { it.isNotEmpty() && it != own })
+                            renaming = null
+                            changed()
+                        }) { Text("Save") }
+                    }
                 }
             }
 

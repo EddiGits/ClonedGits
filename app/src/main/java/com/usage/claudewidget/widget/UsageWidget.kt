@@ -49,7 +49,7 @@ class UsageWidget : GlanceAppWidget() {
         val services = shown.map { service ->
             val snap = s.serviceSnapshot(service.id)
             ServiceRows(
-                title = service.title,
+                title = s.rowName(service.id) ?: service.title,
                 barColorRes = service.barColorRes,
                 url = service.usageUrl,
                 message = when {
@@ -61,10 +61,13 @@ class UsageWidget : GlanceAppWidget() {
                 },
                 meters = snap?.meters.orEmpty().map {
                     ServiceMeter(
-                        label = it.label,
+                        label = s.rowName(service.id)
+                            ?.let { name -> name + it.label.removePrefix(service.rowName) } ?: it.label,
                         value = it.figure(preferNumber = s.showsNumber(service.id)),
                         barPct = it.usedPct?.roundToInt(),
-                        resets = TimeFmt.resetTime(it.resetsAtEpochMs, now, TimeFmt.isShortLimit(it.label)),
+                        resets = TimeFmt.resetTime(
+                            it.resetsAtEpochMs, now, TimeFmt.isShortLimit(it.label), it.periodMs,
+                        ),
                     )
                 },
                 oldAsOf = snap?.fetchedAtEpochMs?.takeIf { service.isConnected(s) && TimeFmt.isStale(it, now, service.refreshEveryMs) }
@@ -86,18 +89,20 @@ class UsageWidget : GlanceAppWidget() {
             services = services,
             anyService = shown.any { it.isConnected(s) } || !claude,
             showClaude = claude,
+            claudeName = s.rowName(CLAUDE) ?: "Claude",
+            mode = s.displayMode,
             needsLogin = !s.isLoggedIn || s.authState == AuthState.NEEDS_LOGIN,
             hasData = s.hasSnapshot,
             fiveHourPct = s.fiveHourUtil
                 .takeIf { UsageSnapshot.fiveHourIsCurrent(it, s.fiveHourReset, now) }?.roundToInt(),
-            fiveHourResets = TimeFmt.resetTime(s.fiveHourReset, now, shortLimit = true),
+            fiveHourResets = TimeFmt.resetTime(s.fiveHourReset, now, shortLimit = true, periodMs = 5 * HOUR_MS),
             sevenDayPct = s.sevenDayUtil.coerceAtLeast(0f).roundToInt(),
-            sevenDayResets = TimeFmt.resetTime(s.sevenDayReset, now),
+            sevenDayResets = TimeFmt.resetTime(s.sevenDayReset, now, periodMs = WEEK_MS),
             extras = s.extras.map {
                 ExtraMeter(
                     label = it.label,
                     pct = it.window.utilization.coerceAtLeast(0f).roundToInt(),
-                    resets = TimeFmt.resetTime(it.window.resetsAtEpochMs, now),
+                    resets = TimeFmt.resetTime(it.window.resetsAtEpochMs, now, periodMs = WEEK_MS),
                 )
             },
             stale = (claude && s.isLoggedIn && TimeFmt.isStale(s.fetchedAt, now)) || services.any { it.oldAsOf != null },
@@ -129,6 +134,9 @@ class UsageWidget : GlanceAppWidget() {
 
         /** Key of Claude's own rows among the choices of what to show. */
         const val CLAUDE = "claude"
+
+        private const val HOUR_MS = 3_600_000L
+        private const val WEEK_MS = 7 * 24 * HOUR_MS
 
         private val changes = MutableStateFlow(0)
 

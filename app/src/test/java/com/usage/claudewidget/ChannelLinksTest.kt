@@ -36,6 +36,11 @@ class ChannelLinksTest {
         assertEquals(links, ChannelLinks.parse(ChannelLinks.format(links)).links)
     }
 
+    @Test fun readsSessionsTheSameWay() {
+        val links = ChannelLinks.fromPage(JSONArray("""[["session_Aa1","Fix it"],["chan_Bb2","No"]]"""), "code", "session_")
+        assertEquals(listOf(ChannelLink("Fix it", "https://claude.ai/code/session_Aa1")), links)
+    }
+
     @Test fun namesFitTheirButton() {
         // Five channels on a phone, then twelve on a narrow widget.
         val phone = ChannelLinks.cellWidth(268f, 5)

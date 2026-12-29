@@ -75,15 +75,24 @@ class ClaudeParserTest {
 
     @Test fun resetTimeIsSoonInItsLastDay() {
         val h = 3_600_000L
-        assertEquals(ResetTime("1d", soon = false), TimeFmt.resetTime(24 * h, 0L))
-        assertEquals(ResetTime("23h", soon = true), TimeFmt.resetTime(24 * h - 1, 0L))
+        assertEquals(ResetTime("1d", soon = false, left = "1d 0h"), TimeFmt.resetTime(24 * h, 0L))
+        assertEquals(ResetTime("23h", soon = true, left = "23h 59m"), TimeFmt.resetTime(24 * h - 1, 0L))
         assertEquals(ResetTime("now", soon = true), TimeFmt.resetTime(5 * h, 6 * h))
         assertNull(TimeFmt.resetTime(0L, 5 * h))
     }
 
+    @Test fun timeLeftIsAShareOfThePeriod() {
+        val day = 86_400_000L
+        assertEquals(
+            listOf(100, 50, 14, 0, null),
+            listOf(7 * day to 7 * day, 7 * day / 2 to 7 * day, day to 7 * day, 5L to 7 * day, day to 0L)
+                .map { (left, period) -> TimeFmt.resetTime(1 + left, 1L, periodMs = period)!!.leftPct },
+        )
+    }
+
     @Test fun shortLimitIsSoonOnlyInItsLastHour() {
         val h = 3_600_000L
-        assertEquals(ResetTime("4h", soon = false), TimeFmt.resetTime(4 * h, 0L, shortLimit = true))
+        assertEquals(ResetTime("4h", soon = false, left = "4h 0m"), TimeFmt.resetTime(4 * h, 0L, shortLimit = true))
         assertEquals(ResetTime("59m", soon = true), TimeFmt.resetTime(h - 1, 0L, shortLimit = true))
         assertEquals(
             listOf(true, true, false, false, false),
