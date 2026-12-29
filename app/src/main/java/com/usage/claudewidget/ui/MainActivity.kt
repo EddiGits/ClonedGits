@@ -2,6 +2,7 @@ package com.usage.claudewidget.ui
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
@@ -144,7 +145,11 @@ internal fun Header(name: String, line: String) {
 
 /** Every section with how it stands now. The channels come first where the widget's plus asked for them. */
 private fun groups(context: Context, s: Storage, channelsFirst: Boolean): List<SectionGroup> {
-    fun color(res: Int) = Color(context.getColor(res))
+    // The night colors, as the screen is black by day too.
+    val night = Configuration(context.resources.configuration).apply {
+        uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
+    }.let(context::createConfigurationContext)
+    fun color(res: Int) = Color(night.getColor(res))
     val gray = Color(0xFFB9B7B0)
     val channels = SectionInfo(
         CHANNELS, "Claude Duet channels", s.channels.size.let { if (it == 0) "None on the widget yet" else "$it on the widget" },
