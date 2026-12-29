@@ -106,6 +106,11 @@ class Storage private constructor(
         get() = snapshot.getBoolean("battery_bar", true)
         set(v) = snapshot.edit().putBoolean("battery_bar", v).apply()
 
+    /** The ring volume on the widget, kept live. */
+    var ringLine: Boolean
+        get() = snapshot.getBoolean("ring_line", true)
+        set(v) = snapshot.edit().putBoolean("ring_line", v).apply()
+
     /** What the search button opens, as the launcher handed it out; null until the user picked it. */
     var searchShortcut: String?
         get() = snapshot.getString("search_shortcut", null)

@@ -1,6 +1,8 @@
 package com.usage.claudewidget
 
+import android.media.AudioManager
 import com.usage.claudewidget.widget.Battery
+import com.usage.claudewidget.widget.RingVolume
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -19,5 +21,13 @@ class BatteryTest {
         assertEquals(Battery.Level.LOW, level(30))
         assertEquals(Battery.Level.LOW, level(16))
         assertEquals(Battery.Level.NEARLY_EMPTY, level(15))
+    }
+
+    @Test fun ringVolumeSaysWhenThePhoneIsMuted() {
+        assertEquals("60%", RingVolume.of(9, 15, AudioManager.RINGER_MODE_NORMAL)!!.text)
+        assertEquals("100%", RingVolume.of(7, 7, AudioManager.RINGER_MODE_NORMAL)!!.text)
+        assertEquals(RingVolume(0, RingVolume.Mode.VIBRATES), RingVolume.of(5, 7, AudioManager.RINGER_MODE_VIBRATE))
+        assertEquals("Silent", RingVolume.of(0, 7, AudioManager.RINGER_MODE_SILENT)!!.text)
+        assertNull(RingVolume.of(0, 0, AudioManager.RINGER_MODE_NORMAL))
     }
 }

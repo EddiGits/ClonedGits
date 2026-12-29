@@ -10,9 +10,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.database.ContentObserver
+import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -22,35 +27,57 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /**
- * Keeps the widget's battery bar live. Android tells only a running app that the battery changed, so
- * this one keeps running, and draws the widget again when the percent or the charger changes. With
+ * Keeps the widget's battery and ring volume lines live. Android tells only a running app that they
+ * changed, so this one keeps running, and draws the widget again when what they show changes. With
  * the screen off it waits for the screen, as nobody sees the widget.
  *
  * Android wants a notification from such a service. The app has no permission to show any, so from
  * Android 13 on none appears; an older Android shows a silent one.
  */
-class BatteryService : Service() {
+class LiveService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var drawn: Battery? = null
+    /** What the lines should show; a value that is the same as the last one starts nothing. */
+    private val shown = MutableStateFlow<Pair<Battery?, RingVolume?>?>(null)
 
     private val reports = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (!getSystemService(PowerManager::class.java).isInteractive) return
-            val now = Battery.read(context) ?: return
-            if (now == drawn) return
-            drawn = now
-            scope.launch { UsageWidget.updateAll(applicationContext) }
+        override fun onReceive(context: Context, intent: Intent) = look()
+    }
+
+    /** The volume's own message isn't documented, so its stored setting is watched as well. */
+    private val settings = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = look()
+    }
+
+    private fun look() {
+        if (getSystemService(PowerManager::class.java).isInteractive) {
+            shown.value = Battery.read(this) to RingVolume.read(this)
         }
     }
 
     override fun onCreate() {
         super.onCreate()
         running = true
-        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply { addAction(Intent.ACTION_SCREEN_ON) }
+        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+            addAction("android.media.VOLUME_CHANGED_ACTION")
+        }
         ContextCompat.registerReceiver(this, reports, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, settings)
+        scope.launch {
+            shown.filterNotNull().collectLatest {
+                // Holding a volume key gives many steps in a row; one drawing after the last is enough.
+                delay(150)
+                UsageWidget.updateAll(applicationContext)
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -67,18 +94,19 @@ class BatteryService : Service() {
 
     private fun notification() = NotificationCompat.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.ic_usage)
-        .setContentTitle("Live battery bar on the widget")
+        .setContentTitle("Live battery and volume on the widget")
         .setPriority(NotificationCompat.PRIORITY_MIN)
         .setOngoing(true)
         .build()
         .also {
             getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(NotificationChannel(CHANNEL, "Live battery bar", NotificationManager.IMPORTANCE_MIN))
+                .createNotificationChannel(NotificationChannel(CHANNEL, "Live battery and volume", NotificationManager.IMPORTANCE_MIN))
         }
 
     override fun onDestroy() {
         running = false
         unregisterReceiver(reports)
+        contentResolver.unregisterContentObserver(settings)
         scope.cancel()
         super.onDestroy()
     }
@@ -86,20 +114,21 @@ class BatteryService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        private const val CHANNEL = "battery"
+        private const val CHANNEL = "live"
 
         @Volatile private var running = false
 
-        /** Runs it while the bar is switched on and a widget is on the home screen, and else ends it. */
+        /** Runs it while one of the lines is switched on and a widget is on the home screen, and else ends it. */
         fun sync(context: Context) {
             val app = context.applicationContext
-            val service = Intent(app, BatteryService::class.java)
+            val service = Intent(app, LiveService::class.java)
             val widgets = AppWidgetManager.getInstance(app)
                 ?.getAppWidgetIds(ComponentName(app, UsageWidgetReceiver::class.java)) ?: IntArray(0)
-            if (!Storage.get(app).batteryBar || widgets.isEmpty()) {
+            val s = Storage.get(app)
+            if (!(s.batteryBar || s.ringLine) || widgets.isEmpty()) {
                 app.stopService(service)
             } else if (!running) {
-                // From the background Android may refuse; the bar then follows each refresh until a later start.
+                // From the background Android may refuse; the lines then follow each refresh until a later start.
                 runCatching { ContextCompat.startForegroundService(app, service) }
             }
         }

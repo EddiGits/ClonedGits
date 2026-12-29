@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.services.Services
-import com.usage.claudewidget.widget.BatteryService
+import com.usage.claudewidget.widget.LiveService
 import com.usage.claudewidget.widget.DisplayMode
 import com.usage.claudewidget.widget.UsageWidget
 import kotlinx.coroutines.launch
@@ -134,7 +134,14 @@ fun WidgetCard(version: Int) {
             SwitchRow("Live battery bar", battery) {
                 battery = it
                 storage.batteryBar = it
-                BatteryService.sync(context)
+                LiveService.sync(context)
+                changed()
+            }
+            var ring by remember { mutableStateOf(storage.ringLine) }
+            SwitchRow("Live ring volume", ring) {
+                ring = it
+                storage.ringLine = it
+                LiveService.sync(context)
                 changed()
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

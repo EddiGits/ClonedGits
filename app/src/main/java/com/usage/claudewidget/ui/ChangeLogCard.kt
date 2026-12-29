@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 private val CHANGES = listOf(
     "1.10" to listOf(
         "Updates of your other apps show on the widget by name; a tap opens them in a pop-up",
-        "Live battery bar, with a switch",
+        "Live battery bar with the ring volume under it, each with a switch",
         "Search button that opens Nova's search; pick it once from Nova's list",
     ),
     "1.9" to listOf(

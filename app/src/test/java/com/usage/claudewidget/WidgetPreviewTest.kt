@@ -47,6 +47,7 @@ import com.usage.claudewidget.widget.ChannelChip
 import com.usage.claudewidget.widget.DisplayMode
 import com.usage.claudewidget.widget.ExtraMeter
 import com.usage.claudewidget.widget.ResetTime
+import com.usage.claudewidget.widget.RingVolume
 import com.usage.claudewidget.widget.ServiceMeter
 import com.usage.claudewidget.widget.ServiceRows
 import com.usage.claudewidget.widget.UsageWidgetContent
@@ -236,10 +237,13 @@ class WidgetPreviewTest {
         File("build/preview").apply { mkdirs() }.resolve("update-pop-up.png").outputStream()
             .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+    private val phone = channels.copy(battery = Battery(82, charging = false), ring = RingVolume(60, RingVolume.Mode.RINGS))
+    @Test fun drawBatteryNarrow() = draw("battery-narrow", phone, 180, 480, "Battery", "82%", "Ring", "60%")
+    @Test @Config(sdk = [34], qualifiers = "+night") fun drawBatteryNight() = draw("battery-night", phone, 340, 480, "Ring volume", "60%")
     @Test fun drawBattery() =
-        draw("battery", channels.copy(battery = Battery(82, charging = false)), 300, 480, "Battery", "82%", "ElevenLabs monthly", "Home", "Search in Nova")
+        draw("battery", phone, 300, 480, "Battery", "82%", "Ring volume", "60%", "ElevenLabs monthly", "Home", "Search in Nova")
     @Test fun drawBatteryLowAndCharging() =
-        draw("battery-low", channels.copy(battery = Battery(12, charging = true), updates = listOf("Recipes", "Notes")), 300, 480, "Charging", "12%")
+        draw("battery-low", channels.copy(battery = Battery(12, charging = true), ring = RingVolume(0, RingVolume.Mode.SILENT), updates = listOf("Recipes", "Notes")), 300, 480, "Charging", "12%", "Silent")
     @Test fun drawTimeMode() = draw(
         "mode-time", full.copy(fiveHourPct = null, mode = DisplayMode.TIME, claudeName = "Mine"), 300, 480,
         "Mine weekly", "4d 6h left", "12d 3h left",

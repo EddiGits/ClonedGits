@@ -32,6 +32,7 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.glance.LocalContext
@@ -73,6 +74,8 @@ data class WidgetState(
     val bottomBar: Boolean = true,
     /** Null while its bar is switched off. */
     val battery: Battery? = null,
+    /** Null while its line is switched off. */
+    val ring: RingVolume? = null,
     /** The names of the apps that have a newer version ready to install. */
     val updates: List<String> = emptyList(),
 )
@@ -187,11 +190,12 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
     // On a short widget the channels go to the end of the list, so the figures keep their room.
     val pinned = height >= 170.dp
     val inner = width - EDGE * 2
+    val phone = s.battery != null || s.ring != null
     val openApp = actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))
     Column(modifier = GlanceModifier.fillMaxSize()) {
         val rows = buildList {
             addAll(usageRows(s, width, openApp))
-            if (s.battery != null && !pinned) add { BatteryRow(s.battery) }
+            if (phone && !pinned) add { PhoneLines(s.battery, s.ring, width >= WIDE_MIN_WIDTH) }
             if (s.channels.isNotEmpty() && !pinned) add { ChannelRow(s.channels, inner) }
         }
         if (scrolls) {
@@ -204,7 +208,7 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
                 rows.forEach { row -> row() }
             }
         }
-        if (s.battery != null && pinned) BatteryRow(s.battery)
+        if (phone && pinned) PhoneLines(s.battery, s.ring, width >= WIDE_MIN_WIDTH)
         if (s.channels.isNotEmpty() && pinned) {
             Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp)) { ChannelRow(s.channels, inner) }
         }
@@ -413,33 +417,42 @@ private fun MessageRow(title: String, message: String) {
     }
 }
 
-/** In one line, so that it takes little of the widget: how full, and yellow or red when it gets low. */
+/** The phone itself, in slim lines: the battery, and under it how loud it rings. */
 @Composable
-private fun BatteryRow(battery: Battery) {
+private fun PhoneLines(battery: Battery?, ring: RingVolume?, roomy: Boolean) {
+    Column(modifier = GlanceModifier.fillMaxWidth()) {
+        if (battery != null) {
+            val color = when (battery.level) {
+                Battery.Level.FINE -> R.color.reset_soon
+                Battery.Level.LOW -> R.color.bar_high
+                Battery.Level.NEARLY_EMPTY -> R.color.bar_nearly_out
+            }
+            PhoneLine(if (battery.charging) "Charging" else "Battery", battery.pct, "${battery.pct}%", ColorProvider(color), roomy)
+        }
+        if (ring != null) PhoneLine(if (roomy) "Ring volume" else "Ring", ring.pct, ring.text, quiet, roomy)
+    }
+}
+
+/** Names and figures have a fixed width, so that the bars of both lines stand exactly above each other. */
+@Composable
+private fun PhoneLine(name: String, pct: Int, value: String, color: ColorProvider, roomy: Boolean) {
     Row(
-        modifier = GlanceModifier.fillMaxWidth().height(24.dp),
+        modifier = GlanceModifier.fillMaxWidth().height(22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            if (battery.charging) "Charging" else "Battery",
-            style = TextStyle(color = quiet, fontSize = 14.sp),
+            name,
+            style = TextStyle(color = quiet, fontSize = if (roomy) 14.sp else 12.sp),
+            modifier = GlanceModifier.width(if (roomy) 84.dp else 54.dp),
             maxLines = 1,
         )
-        Box(modifier = GlanceModifier.defaultWeight().padding(horizontal = 10.dp)) {
-            PlainBar(
-                battery.pct,
-                ColorProvider(
-                    when (battery.level) {
-                        Battery.Level.FINE -> R.color.reset_soon
-                        Battery.Level.LOW -> R.color.bar_high
-                        Battery.Level.NEARLY_EMPTY -> R.color.bar_nearly_out
-                    }
-                ),
-            )
-        }
+        Box(modifier = GlanceModifier.defaultWeight()) { PlainBar(pct, color) }
         Text(
-            "${battery.pct}%",
-            style = TextStyle(color = strong, fontWeight = FontWeight.Bold, fontSize = 14.sp),
+            value,
+            style = TextStyle(
+                color = strong, fontWeight = FontWeight.Bold, fontSize = if (roomy) 14.sp else 12.sp, textAlign = TextAlign.End,
+            ),
+            modifier = GlanceModifier.width(if (roomy) 60.dp else 50.dp),
             maxLines = 1,
         )
     }

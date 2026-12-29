@@ -12,7 +12,7 @@ import com.usage.claudewidget.work.RefreshScheduler
 class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED && intent.action != Intent.ACTION_BOOT_COMPLETED) return
-        BatteryService.sync(context)
+        LiveService.sync(context)
         RefreshScheduler.ensurePeriodic(context)
         RefreshScheduler.refreshNow(context)
         Push.listen(context)
@@ -25,14 +25,14 @@ class UsageWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         // First widget added: start the periodic refresh and fetch immediately.
-        BatteryService.sync(context)
+        LiveService.sync(context)
         RefreshScheduler.ensurePeriodic(context)
         RefreshScheduler.refreshNow(context)
     }
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        BatteryService.sync(context)
+        LiveService.sync(context)
     }
 
     override fun onUpdate(

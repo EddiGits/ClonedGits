@@ -87,6 +87,7 @@ class UsageWidget : GlanceAppWidget() {
             claudeOldAsOf = s.fetchedAt.takeIf { it > 0L && TimeFmt.isStale(it, now) }?.let { clock(it, now) },
             bottomBar = s.bottomBar,
             battery = if (s.batteryBar) Battery.read(context) else null,
+            ring = if (s.ringLine) RingVolume.read(context) else null,
             updates = Updates.offers(context).map { it.name },
             channels = chips(context, s),
             opened = s.opened,

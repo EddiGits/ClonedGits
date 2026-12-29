@@ -89,7 +89,7 @@ Tick the channels you want. Drag one by its handle to change the order, which th
 - Claude has one weekly row. Its arrow opens separate rows for all models and Fable. ElevenLabs has an arrow for all its credits, when some were carried over. An open arrow shows only that service; closing it brings the others back. A 5-hour row appears only for plans that have that limit.
 - A bar keeps its service's color up to 75% used, then turns yellow, and red from 90%. A reset time turns green in its last day (its last hour for a limit of a few hours).
 - The four shortcut buttons can be turned off. The slim last line always shows the last check with a refresh button beside it, the search button, the sessions menu and the settings icon.
-- The battery bar is live: a small service redraws the widget when the percent or the charger changes, and rests while the screen is off. From Android 13 on it shows no notification; Android lists it among the active apps. It can be switched off in the app.
+- The battery bar and the ring volume line under it are live: a small service redraws the widget when one of them changes, and rests while the screen is off. From Android 13 on it shows no notification; Android lists it among the active apps. Each can be switched off in the app.
 - The search button opens Nova Launcher's search. Nova documents no address for it, so the first tap opens Nova's own list of shortcuts, and **App search** is picked there once.
 - Figures that are too old say when they are from, in amber.
 

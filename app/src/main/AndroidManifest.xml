@@ -10,7 +10,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
-    <!-- For the live battery bar. -->
+    <!-- For the live battery and ring volume lines. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -81,12 +81,12 @@
             android:theme="@style/Theme.ClaudeUsage.Popup" />
 
         <service
-            android:name=".widget.BatteryService"
+            android:name=".widget.LiveService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps the battery percentage on the home screen widget live" />
+                android:value="Keeps the battery percentage and ring volume on the home screen widget live" />
         </service>
 
         <!-- A message that a new version of the app is out. -->
