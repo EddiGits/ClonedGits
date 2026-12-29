@@ -50,9 +50,30 @@ object Updates {
         if ("refs/heads/" !in r.body) throw java.io.IOException("GitHub sent no list")
         val storage = Storage.get(context)
         storage.newestRelease = Release.newest(r.body)?.toString()
-        storage.appReleases = AppRelease.newest(r.body).joinToString("\n")
+        storage.appReleases = AppRelease.newestOf(AppRelease.newest(r.body) + privateReleases(storage)).joinToString("\n")
         storage.updateCheckedAt = System.currentTimeMillis()
         return waiting(context)
+    }
+
+    /** Trouble with the key never holds up the public apps; the settings say what it is. */
+    private suspend fun privateReleases(storage: Storage): List<AppRelease> {
+        val key = storage.appsKey
+        if (key.isNullOrBlank()) {
+            storage.appsKeyProblem = null
+            return emptyList()
+        }
+        val known = AppRelease.fromText(storage.appReleases).filter { it.isPrivate }
+        val r = try {
+            Http.get(AppRelease.PRIVATE_LIST, mapOf("Authorization" to GitHubKey.forGit(key)))
+        } catch (_: java.io.IOException) {
+            return known // no network just now
+        }
+        storage.appsKeyProblem = GitHubKey.problem(r.code)
+        return when (r.code) {
+            200 -> AppRelease.newest(r.body, isPrivate = true)
+            401, 403, 404 -> emptyList()
+            else -> known
+        }
     }
 }
 
@@ -70,6 +91,6 @@ internal fun offersOf(context: Context, releases: List<AppRelease>): List<Offer>
         else @Suppress("DEPRECATION") app.versionCode.toLong()
         if (r.code <= code) return@mapNotNull null
         val name = app.applicationInfo?.loadLabel(pm)?.toString() ?: r.packageName
-        Offer(r.packageName, name, r.version, app.versionName.orEmpty(), r.url)
+        Offer(r.packageName, name, r.version, app.versionName.orEmpty(), r.url, r.isPrivate)
     }
 }

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,7 +30,7 @@ import com.usage.claudewidget.widget.LiveService
 
 /** The alert that credit ends soon, and what Android wants allowed for it. [visits] rises on each return. */
 @Composable
-fun AlertCard(visits: Int) {
+fun AlertSection(visits: Int) {
     val context = LocalContext.current
     val storage = remember { Storage.get(context) }
     var on by remember { mutableStateOf(storage.endAlerts) }
@@ -39,35 +38,30 @@ fun AlertCard(visits: Int) {
     var notifies by remember(visits) { mutableStateOf(EndAlerts.canNotify(context)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifies = it }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Alerts", style = MaterialTheme.typography.titleMedium)
-            SwitchRow("Pop-up when credit is left and ends soon", on) {
-                on = it
-                storage.endAlerts = it
-                LiveService.sync(context)
-            }
-            if (on && !popUps) {
-                val name = context.getString(R.string.app_name)
-                Text(
-                    "Android wants your okay once: allow $name to display over other apps. If the switch is " +
-                        "gray, open App info of $name, tap the three dots and Allow restricted settings.",
-                    style = MaterialTheme.typography.bodyMedium,
+    SwitchRow("Pop-up when credit is left and ends soon", on) {
+        on = it
+        storage.endAlerts = it
+        LiveService.sync(context)
+    }
+    if (on && !popUps) {
+        val name = context.getString(R.string.app_name)
+        Text(
+            "Android wants your okay once: allow $name to display over other apps. If the switch is " +
+                "gray, open App info of $name, tap the three dots and Allow restricted settings.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Button(onClick = {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
                 )
-                Button(onClick = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
-                        )
-                    }
-                }) { Text("Allow pop-ups") }
-                if (notifies) {
-                    Text("Until then a notification says it.", style = MaterialTheme.typography.bodyMedium)
-                } else if (Build.VERSION.SDK_INT >= 33) {
-                    TextButton(onClick = { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
-                        Text("Use a notification instead")
-                    }
-                }
+            }
+        }) { Text("Allow pop-ups") }
+        if (notifies) {
+            Text("Until then a notification says it.", style = MaterialTheme.typography.bodyMedium)
+        } else if (Build.VERSION.SDK_INT >= 33) {
+            TextButton(onClick = { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                Text("Use a notification instead")
             }
         }
     }

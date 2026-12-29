@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -61,10 +60,10 @@ private val ICONS = listOf(
  * Nothing goes on the widget until a Save button is pressed, and the list stays on the phone.
  */
 @Composable
-fun ChannelsCard(signedIn: Boolean, lookNow: Boolean) {
+fun ChannelsSection(signedIn: Boolean, lookNow: Boolean) {
     val context = LocalContext.current
     val storage = remember { Storage.get(context) }
-    val scope = rememberCoroutineScope()
+    val scope = LocalWork.current
 
     var saved by remember { mutableStateOf(storage.channels) }
     var offered by remember { mutableStateOf(allChannels(storage)) }
@@ -128,7 +127,7 @@ fun ChannelsCard(signedIn: Boolean, lookNow: Boolean) {
                     if (saved.isEmpty()) ticked = r.links.take(ChannelLinks.MAX).map { it.url }.toSet()
                     "Found ${r.links.size}. Tick the ones you want, then save."
                 }
-                ClaudeListFinder.Result.NeedsLogin -> "Sign in to Claude above first, then try again."
+                ClaudeListFinder.Result.NeedsLogin -> "Sign in to Claude first, under AI services, then try again."
                 is ClaudeListFinder.Result.Nothing ->
                     "Found no channels on claude.ai. You can paste them below instead. (${r.detail})"
             }
@@ -142,53 +141,47 @@ fun ChannelsCard(signedIn: Boolean, lookNow: Boolean) {
         if (signedIn && (lookNow || System.currentTimeMillis() - storage.foundChannelsAt > LOOK_AGAIN_MS)) look()
     }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Claude Duet channels", style = MaterialTheme.typography.titleMedium)
-
-            if (offered.size > 1) Text("Drag ≡ to change the order.", style = MaterialTheme.typography.bodySmall)
-            ChannelRows(
-                offered, ticked, icons, editing,
-                onTick = { ticked = if (it in ticked) ticked - it else ticked + it },
-                onEdit = { editing = if (editing == it) null else it },
-                onMove = ::move,
-            ) { link -> ChannelEditor(link, icons[link.url], onSave = { name, icon -> edit(link, name, icon) }) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (offered.isNotEmpty()) {
-                    Button(onClick = {
-                        val picked = offered.filter { it.url in ticked }
-                        if (picked.size > ChannelLinks.MAX) {
-                            message = "The widget holds ${ChannelLinks.MAX} at most. Untick ${picked.size - ChannelLinks.MAX}."
-                        } else save(picked, inThisOrder = false)
-                    }) { Text("Save ticked") }
-                }
-                OutlinedButton(enabled = !looking, onClick = { scope.launch { look() } }) {
-                    Text("Find my channels")
-                }
-            }
-            message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-
-            Text(
-                "Or paste channels here, one to a line.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text("Name | https://claude.ai/messages/…") },
-                minLines = 3,
-                maxLines = 8,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedButton(onClick = {
-                val parsed = ChannelLinks.parse(text)
-                if (parsed.badLines.isEmpty()) save(parsed.links, inThisOrder = true)
-                // Nothing is saved, so a half-read list never replaces a good one.
-                else message = "Not saved. Check line ${parsed.badLines.joinToString(", ")}: " +
-                    "it needs a name and a claude.ai/messages address, and ${ChannelLinks.MAX} lines are the most."
-            }) { Text("Save this list") }
+    if (offered.size > 1) Text("Drag ≡ to change the order.", style = MaterialTheme.typography.bodySmall)
+    ChannelRows(
+        offered, ticked, icons, editing,
+        onTick = { ticked = if (it in ticked) ticked - it else ticked + it },
+        onEdit = { editing = if (editing == it) null else it },
+        onMove = ::move,
+    ) { link -> ChannelEditor(link, icons[link.url], onSave = { name, icon -> edit(link, name, icon) }) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (offered.isNotEmpty()) {
+            Button(onClick = {
+                val picked = offered.filter { it.url in ticked }
+                if (picked.size > ChannelLinks.MAX) {
+                    message = "The widget holds ${ChannelLinks.MAX} at most. Untick ${picked.size - ChannelLinks.MAX}."
+                } else save(picked, inThisOrder = false)
+            }) { Text("Save ticked") }
+        }
+        OutlinedButton(enabled = !looking, onClick = { scope.launch { look() } }) {
+            Text("Find my channels")
         }
     }
+    message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+
+    Text(
+        "Or paste channels here, one to a line.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        label = { Text("Name | https://claude.ai/messages/…") },
+        minLines = 3,
+        maxLines = 8,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedButton(onClick = {
+        val parsed = ChannelLinks.parse(text)
+        if (parsed.badLines.isEmpty()) save(parsed.links, inThisOrder = true)
+        // Nothing is saved, so a half-read list never replaces a good one.
+        else message = "Not saved. Check line ${parsed.badLines.joinToString(", ")}: " +
+            "it needs a name and a claude.ai/messages address, and ${ChannelLinks.MAX} lines are the most."
+    }) { Text("Save this list") }
 }
 
 /** Everything to tick: on the widget now, then named before, then found on claude.ai; or as the user ordered them. */

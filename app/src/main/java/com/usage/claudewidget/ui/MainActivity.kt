@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -22,25 +23,36 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.usage.claudewidget.R
+import com.usage.claudewidget.alert.EndAlerts
 import com.usage.claudewidget.auth.LoginActivity
+import com.usage.claudewidget.data.AuthState
 import com.usage.claudewidget.data.FetchResult
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.data.UsageRepository
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.update.Push
+import com.usage.claudewidget.update.Updates
+import com.usage.claudewidget.widget.DisplayMode
 import com.usage.claudewidget.widget.LiveService
 import com.usage.claudewidget.widget.UsageWidget
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
 
@@ -57,7 +69,7 @@ class MainActivity : ComponentActivity() {
         Push.listen(this)
         LiveService.sync(this)
         setContent {
-            MaterialTheme {
+            BlackTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     SetupScreen(addChannels = intent?.action == ACTION_CHANNELS, visits)
                 }
@@ -71,91 +83,200 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@androidx.compose.runtime.Composable
+private const val APPS = "apps"
+private const val CLAUDE = "claude"
+private const val CHANNELS = "channels"
+private const val ROWS = "rows"
+private const val BARS = "bars"
+private const val PHONE = "phone"
+private const val SEARCH = "search"
+private const val ALERTS = "alerts"
+private const val REFRESH = "refresh"
+private const val CHANGES = "changes"
+
+@Composable
 private fun SetupScreen(addChannels: Boolean, visits: Int) {
     val context = LocalContext.current
     val storage = remember { Storage.get(context) }
-    val scope = rememberCoroutineScope()
-
-    var status by remember { mutableStateOf(describe(storage)) }
-    var debug by remember { mutableStateOf("") }
-    // Bumped after every fetch, so the service cards re-read what was stored.
+    // Bumped after every fetch or change, so that what is stored is read again.
     var version by remember { mutableIntStateOf(0) }
-
-    val loginLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        status = describe(storage)
-    }
+    // Survives a turn of the phone and a visit to a sign-in page; a fresh start has all closed.
+    var opened by rememberSaveable { mutableStateOf(if (addChannels) CHANNELS else "") }
+    val open = opened.split(',').filter { it.isNotEmpty() }.toSet()
+    val work = rememberCoroutineScope()
+    val groups = remember(version, visits, opened) { groups(context, storage, addChannels) }
 
     Column(
         modifier = Modifier.fillMaxSize()
             .safeDrawingPadding() // clear of the system bars and the keyboard
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 16.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(context.getString(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
-        UpdateCard()
-        if (addChannels) ChannelsCard(signedIn = storage.isLoggedIn, lookNow = true)
-        Text("Claude", style = MaterialTheme.typography.titleMedium)
-        Text(status, style = MaterialTheme.typography.bodyMedium)
-
-        Button(onClick = { loginLauncher.launch(Intent(context, LoginActivity::class.java)) }) {
-            Text(if (storage.isLoggedIn) "Re-sign in" else "Sign in")
-        }
-
-        Services.ALL.forEach { service ->
-            ServiceCard(service, version, onChanged = { version++ })
-        }
-
-        if (!addChannels) ChannelsCard(signedIn = storage.isLoggedIn, lookNow = false)
-        WidgetCard(version)
-        AlertCard(visits)
-        ChangeLogCard()
-
-        OutlinedButton(onClick = {
-            scope.launch {
-                debug = "Fetching…"
-                debug = when (val r = UsageRepository(context).refresh()) {
-                    is FetchResult.Success -> {
-                        UsageWidget.updateAll(context)
-                        buildString {
-                            r.snapshot.fiveHour?.let { append("5-hour: ${it.utilization}%   ") }
-                            append("weekly: ${r.snapshot.sevenDay.utilization}%")
-                            r.snapshot.extras.forEach {
-                                append("\n${it.label}: ${it.window.utilization}%")
-                            }
-                            append("\nkeys: ${r.snapshot.topLevelKeys.joinToString(", ")}")
-                            // Raw value per key, so unexpected window shapes are visible.
-                            runCatching {
-                                val root = org.json.JSONObject(r.snapshot.rawBody)
-                                r.snapshot.topLevelKeys.forEach { k ->
-                                    append("\n$k = ${root.opt(k).toString().take(1500)}")
-                                }
-                            }
-                        }
-                    }
-                    is FetchResult.NeedsLogin -> "Session expired. Sign in again."
-                    is FetchResult.Soft -> "Transient: ${r.reason}"
+        Header(context.getString(R.string.app_name), "Version ${Updates.installed(context)}")
+        CompositionLocalProvider(LocalWork provides work) {
+            Sections(groups, open, onToggle = { opened = (if (it in open) open - it else open + it).joinToString(",") }) { id ->
+                when (id) {
+                    APPS -> AppsSection(version + visits, onChanged = { version++ })
+                    CLAUDE -> ClaudeSection(version, onChanged = { version++ })
+                    CHANNELS -> ChannelsSection(signedIn = storage.isLoggedIn, lookNow = addChannels)
+                    ROWS -> RowsSection(version)
+                    BARS -> BarsSection()
+                    PHONE -> PhoneSection()
+                    SEARCH -> SearchSection()
+                    ALERTS -> AlertSection(visits)
+                    REFRESH -> RefreshSection(onChanged = { version++ })
+                    CHANGES -> ChangeLog()
+                    else -> Services.byId(id)?.let { ServiceSection(it, version, onChanged = { version++ }) }
                 }
-                status = describe(storage)
-                Services.refreshConnected(context)
-                UsageWidget.updateAll(context)
-                version++
-            }
-        }) { Text("Test fetch now") }
-
-        OutlinedButton(onClick = { requestBatteryExemption(context) }) {
-            Text("Disable battery optimization")
-        }
-
-        if (debug.isNotBlank()) {
-            SelectionContainer {
-                Text(debug, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
+}
+
+@Composable
+internal fun Header(name: String, line: String) {
+    Column(Modifier.padding(start = 6.dp, bottom = 4.dp)) {
+        Text(name, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text(line, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Every section with how it stands now. The channels come first where the widget's plus asked for them. */
+private fun groups(context: Context, s: Storage, channelsFirst: Boolean): List<SectionGroup> {
+    fun color(res: Int) = Color(context.getColor(res))
+    val gray = Color(0xFFB9B7B0)
+    val channels = SectionInfo(
+        CHANNELS, "Claude Duet channels", s.channels.size.let { if (it == 0) "None on the widget yet" else "$it on the widget" },
+        R.drawable.ic_chat, color(R.color.accent),
+    )
+    val (updates, waits) = appsSummary(context)
+    val shown = Services.ALL.count { it.isShown(s) } + if (s.shownChoice(UsageWidget.CLAUDE) != false) 1 else 0
+    val alertsWait = s.endAlerts && !Settings.canDrawOverlays(context) && !EndAlerts.canNotify(context)
+    return listOf(
+        SectionGroup(
+            "Apps",
+            listOf(SectionInfo(APPS, "Your apps", updates, R.drawable.ic_apps, color(R.color.accent), waits)),
+        ),
+        SectionGroup(
+            "AI services",
+            listOf(
+                SectionInfo(
+                    CLAUDE, "Claude",
+                    if (!s.isLoggedIn || s.authState == AuthState.NEEDS_LOGIN) "Tap to sign in"
+                    else if (s.hasSnapshot) "${s.sevenDayUtil.toInt()}% of the week used" else "Signed in",
+                    R.drawable.ic_usage, color(R.color.accent), waits = !s.isLoggedIn || s.authState == AuthState.NEEDS_LOGIN,
+                )
+            ) + Services.ALL.map { service ->
+                val meter = s.serviceSnapshot(service.id)?.meters?.firstOrNull()
+                val connected = service.isConnected(s)
+                val broken = connected && s.serviceNeedsAuth(service.id)
+                SectionInfo(
+                    service.id, service.title,
+                    when {
+                        broken -> "Needs a new sign-in or key"
+                        !connected -> "Not connected"
+                        meter == null -> "Waiting for the first figures"
+                        else -> listOfNotNull(meter.usedPct?.let { "${it.roundToInt()}% used" }, meter.value).joinToString(" · ")
+                    },
+                    R.drawable.ic_usage, color(service.barColorRes), broken,
+                )
+            },
+        ),
+        SectionGroup(
+            "On the widget",
+            listOf(
+                SectionInfo(ROWS, "Rows and names", "$shown rows shown", R.drawable.ic_rows, gray),
+                SectionInfo(
+                    BARS, "Bars",
+                    when (s.displayMode) {
+                        DisplayMode.USAGE -> "Show the usage"
+                        DisplayMode.TIME -> "Show the time gone"
+                        DisplayMode.BOTH -> "Show usage and time"
+                    },
+                    R.drawable.ic_usage, gray,
+                ),
+                SectionInfo(
+                    PHONE, "Battery and ring volume",
+                    when {
+                        s.batteryBar && s.ringLine -> "Both on"
+                        s.batteryBar -> "Battery on"
+                        s.ringLine -> "Ring volume on"
+                        else -> "Off"
+                    },
+                    R.drawable.ic_battery, color(R.color.reset_soon),
+                ),
+                SectionInfo(SEARCH, "Search button", if (s.searchShortcut == null) "Pick Nova's search once" else "Opens Nova's search", R.drawable.ic_search, gray),
+            ),
+        ),
+        SectionGroup(
+            "More",
+            listOf(
+                SectionInfo(
+                    ALERTS, "Alerts",
+                    if (!s.endAlerts) "Off" else if (alertsWait) "Android wants your okay" else "When credit is left and ends soon",
+                    R.drawable.ic_bell, gray, alertsWait,
+                ),
+                SectionInfo(REFRESH, "Refresh and test", "Every 15 minutes, by itself", R.drawable.ic_refresh, gray),
+                SectionInfo(CHANGES, "What's new", "In version ${Updates.installed(context)}", R.drawable.ic_info, gray),
+            ),
+        ),
+    ).let { all ->
+        if (channelsFirst) listOf(SectionGroup("Channels", listOf(channels))) + all
+        else all.map { if (it.title == "On the widget") it.copy(sections = listOf(channels) + it.sections) else it }
+    }
+}
+
+@Composable
+private fun ClaudeSection(version: Int, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val storage = remember { Storage.get(context) }
+    val status = remember(version) { describe(storage) }
+    val login = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onChanged() }
+    Text(status, style = MaterialTheme.typography.bodyMedium)
+    Button(onClick = { login.launch(Intent(context, LoginActivity::class.java)) }) {
+        Text(if (storage.isLoggedIn) "Re-sign in" else "Sign in")
+    }
+}
+
+@Composable
+private fun RefreshSection(onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val scope = LocalWork.current
+    var debug by remember { mutableStateOf("") }
+    Quiet("Android can hold the refresh back to save battery, unless that is switched off for this app.")
+    OutlinedButton(onClick = { requestBatteryExemption(context) }) { Text("Disable battery optimization") }
+    OutlinedButton(onClick = {
+        scope.launch {
+            debug = "Fetching…"
+            debug = when (val r = UsageRepository(context).refresh()) {
+                is FetchResult.Success -> {
+                    UsageWidget.updateAll(context)
+                    buildString {
+                        r.snapshot.fiveHour?.let { append("5-hour: ${it.utilization}%   ") }
+                        append("weekly: ${r.snapshot.sevenDay.utilization}%")
+                        r.snapshot.extras.forEach {
+                            append("\n${it.label}: ${it.window.utilization}%")
+                        }
+                        append("\nkeys: ${r.snapshot.topLevelKeys.joinToString(", ")}")
+                        // Raw value per key, so unexpected window shapes are visible.
+                        runCatching {
+                            val root = org.json.JSONObject(r.snapshot.rawBody)
+                            r.snapshot.topLevelKeys.forEach { k ->
+                                append("\n$k = ${root.opt(k).toString().take(1500)}")
+                            }
+                        }
+                    }
+                }
+                is FetchResult.NeedsLogin -> "Session expired. Sign in again."
+                is FetchResult.Soft -> "Transient: ${r.reason}"
+            }
+            Services.refreshConnected(context)
+            UsageWidget.updateAll(context)
+            onChanged()
+        }
+    }) { Text("Test fetch now") }
+    if (debug.isNotBlank()) SelectionContainer { Quiet(debug) }
 }
 
 private fun describe(s: Storage): String = buildString {

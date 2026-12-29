@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
@@ -39,9 +40,16 @@ import com.usage.claudewidget.alert.EndsSoon
 import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.services.Services
+import com.usage.claudewidget.ui.AppRows
+import com.usage.claudewidget.ui.BlackTheme
 import com.usage.claudewidget.ui.ChannelRows
+import com.usage.claudewidget.ui.Header
+import com.usage.claudewidget.ui.SectionGroup
+import com.usage.claudewidget.ui.SectionInfo
+import com.usage.claudewidget.ui.Sections
 import com.usage.claudewidget.ui.Step
 import com.usage.claudewidget.ui.UpdateRows
+import com.usage.claudewidget.update.MyApp
 import com.usage.claudewidget.update.Offer
 import com.usage.claudewidget.widget.Battery
 import com.usage.claudewidget.widget.ChannelChip
@@ -386,6 +394,71 @@ class WidgetPreviewTest {
         assertEquals(listOf("Home", "Projects", "Research", "Budget"), links.map { it.name })
         touch(MotionEvent.ACTION_UP, 124f)
         assertEquals(listOf("Projects", "Research", "Home", "Budget"), links.map { it.name })
+    }
+
+    /** The settings, all closed, and then with the list of apps opened by a tap. */
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h900dp-xxhdpi") fun settingsOpenWithATap() {
+        val green = Color(0xFF22C99A)
+        val orange = Color(0xFFE8896B)
+        val groups = listOf(
+            SectionGroup("Apps", listOf(SectionInfo("apps", "Your apps", "Update Notes", R.drawable.ic_apps, orange, waits = true))),
+            SectionGroup(
+                "AI services",
+                listOf(
+                    SectionInfo("claude", "Claude", "58% of the week used", R.drawable.ic_usage, orange),
+                    SectionInfo("chatgpt", "ChatGPT", "12% used", R.drawable.ic_usage, green),
+                ),
+            ),
+            SectionGroup(
+                "On the widget",
+                listOf(
+                    SectionInfo("channels", "Claude Duet channels", "4 on the widget", R.drawable.ic_chat, orange),
+                    SectionInfo("rows", "Rows and names", "6 rows shown", R.drawable.ic_rows, Color.LightGray),
+                    SectionInfo("phone", "Battery and ring volume", "Both on", R.drawable.ic_battery, green),
+                ),
+            ),
+        )
+        fun app(name: String, state: MyApp.State) = MyApp("com.example.${name.lowercase()}", name, "1.1", null, state)
+        val apps = listOf(
+            app("Notes", MyApp.State.Update(Offer("com.example.notes", "Notes", "1.2", "1.1", ""))),
+            app("Recipes", MyApp.State.UpToDate), app("Weather", MyApp.State.NeedsKey),
+        )
+        var open by mutableStateOf(emptySet<String>())
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity.setContent {
+            BlackTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Header("Eddi Station", "Version 1.11")
+                        Sections(groups, open, onToggle = { open = if (it in open) open - it else open + it }) {
+                            AppRows(apps, hidden = emptySet(), editing = false, onUpdate = {}, onHide = {})
+                        }
+                    }
+                }
+            }
+        }
+        fun settle() = org.robolectric.shadows.ShadowLooper.idleMainLooper(1000, TimeUnit.MILLISECONDS)
+        val view = activity.findViewById<View>(android.R.id.content)
+        fun picture(name: String): Bitmap {
+            settle()
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            File("build/preview").apply { mkdirs() }.resolve("$name.png").outputStream()
+                .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            return bitmap
+        }
+        val closed = picture("settings-closed")
+        assertEquals("black behind the sections", android.graphics.Color.BLACK, closed.getPixel(2, closed.height / 2))
+        val dp = activity.resources.displayMetrics.density
+        val now = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val e = MotionEvent.obtain(now, SystemClock.uptimeMillis(), action, view.width / 2f, 150 * dp, 0)
+            view.dispatchTouchEvent(e)
+            e.recycle()
+            settle()
+        }
+        assertEquals(setOf("apps"), open)
+        picture("settings-apps-open")
     }
 
     private companion object {

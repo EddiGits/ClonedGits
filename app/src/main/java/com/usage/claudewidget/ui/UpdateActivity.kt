@@ -58,11 +58,16 @@ class UpdateActivity : ComponentActivity() {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
                     Surface(modifier = Modifier.fillMaxWidth(0.9f), shape = RoundedCornerShape(24.dp)) {
-                        UpdateSteps(visits, close = { finish() })
+                        UpdateSteps(visits, intent.getStringExtra(EXTRA_PACKAGE), close = { finish() })
                     }
                 }
             }
         }
+    }
+
+    companion object {
+        /** The app to update at once. */
+        const val EXTRA_PACKAGE = "package"
     }
 
     override fun onResume() {
@@ -80,12 +85,12 @@ internal sealed interface Step {
 }
 
 @Composable
-private fun UpdateSteps(visits: Int, close: () -> Unit) {
+private fun UpdateSteps(visits: Int, chosen: String?, close: () -> Unit) {
     val context = LocalContext.current
     var offers by remember { mutableStateOf(Updates.offers(context)) }
     val steps = remember { mutableStateMapOf<String, Step>() }
-    // With a single app the tap on the widget was the choice already.
-    var current by remember { mutableStateOf(offers.singleOrNull()) }
+    // With a single app, or one picked in the settings, the tap was the choice already.
+    var current by remember { mutableStateOf(offers.firstOrNull { it.packageName == chosen } ?: offers.singleOrNull()) }
     // Android asks for this once: the app may install updates.
     val allowed = remember(visits) { context.packageManager.canRequestPackageInstalls() }
 

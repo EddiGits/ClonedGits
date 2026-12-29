@@ -9,6 +9,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
+import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.services.Http
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -26,7 +27,8 @@ object Installer {
 
     suspend fun download(context: Context, offer: Offer, onProgress: (Int) -> Unit): File {
         val file = File(context.cacheDir, "update.apk")
-        Http.download(offer.url, file, onProgress)
+        val key = Storage.get(context).appsKey.takeIf { offer.isPrivate }
+        Http.download(offer.url, file, key?.let(GitHubKey::forFile).orEmpty(), onProgress)
         withContext(Dispatchers.IO) { check(context, file, offer.packageName) }
         return file
     }

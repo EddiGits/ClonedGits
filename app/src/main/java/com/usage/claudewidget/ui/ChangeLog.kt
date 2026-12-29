@@ -1,21 +1,7 @@
 package com.usage.claudewidget.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import com.usage.claudewidget.R
 
 /** Stands for the app's name in a line. */
@@ -23,6 +9,11 @@ private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.11" to listOf(
+        "Black settings with a new look; every section opens and closes with a tap",
+        "All your own apps in the settings, with check and update; a key opens the private ones",
+        "A gap between the channel icons and the line below them",
+    ),
     "1.10" to listOf(
         "New name: $APP",
         "Updates of your other apps show on the widget by name; a tap opens them in a pop-up",
@@ -70,15 +61,10 @@ private val CHANGES = listOf(
 )
 
 @Composable
-fun ChangeLogCard() {
-    var open by remember { mutableStateOf(false) }
-    Card(modifier = Modifier.fillMaxWidth().clickable { open = !open }) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(if (open) "What's new ▴" else "What's new in ${CHANGES.first().first} ▾", style = MaterialTheme.typography.titleMedium)
-            if (open) CHANGES.forEach { (version, lines) ->
-                Text(version, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-                lines.forEach { Text("• ${it.replace(APP, LocalContext.current.getString(R.string.app_name))}", style = MaterialTheme.typography.bodyMedium) }
-            }
-        }
+internal fun ChangeLog() {
+    val name = LocalContext.current.getString(R.string.app_name)
+    CHANGES.forEach { (version, lines) ->
+        PartTitle(version)
+        lines.forEach { Quiet("• ${it.replace(APP, name)}") }
     }
 }

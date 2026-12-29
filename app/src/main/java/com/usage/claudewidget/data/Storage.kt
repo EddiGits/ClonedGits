@@ -44,6 +44,11 @@ class Storage private constructor(
         secure.edit().clear().apply()
     }
 
+    /** The user's read-only key for the private install files of their own apps. */
+    var appsKey: String?
+        get() = secure.getString("apps_key", null)
+        set(v) = secure.edit().putString("apps_key", v).apply()
+
     // ---- other services: keys and tokens (encrypted), last figures (plain) ----
     fun serviceSecret(id: String): String? = secure.getString("svc_$id", null)
 
@@ -195,6 +200,16 @@ class Storage private constructor(
     var appReleases: String?
         get() = snapshot.getString("app_releases", null)
         set(v) = snapshot.edit().putString("app_releases", v).apply()
+
+    /** What GitHub said about [appsKey] last time, in words; null when it was fine. */
+    var appsKeyProblem: String?
+        get() = snapshot.getString("apps_key_problem", null)
+        set(v) = snapshot.edit().putString("apps_key_problem", v).apply()
+
+    /** Apps the user took off the list of their own ones. */
+    var hiddenApps: Set<String>
+        get() = snapshot.getStringSet("hidden_apps", null).orEmpty().toSet()
+        set(v) = snapshot.edit().putStringSet("hidden_apps", v).apply()
 
     var updateCheckedAt: Long
         get() = snapshot.getLong("update_checked", 0L)

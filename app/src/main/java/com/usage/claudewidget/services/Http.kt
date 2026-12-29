@@ -25,10 +25,17 @@ internal object Http {
     }
 
     /** Saves a file, telling the percent done as it grows. A half file is never left behind. */
-    suspend fun download(url: String, to: File, onProgress: (Int) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun download(
+        url: String,
+        to: File,
+        headers: Map<String, String> = emptyMap(),
+        onProgress: (Int) -> Unit,
+    ) = withContext(Dispatchers.IO) {
         val slow = client.newBuilder().callTimeout(10, TimeUnit.MINUTES).build()
         try {
-            slow.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            val request = Request.Builder().url(url)
+            headers.forEach { (k, v) -> request.header(k, v) }
+            slow.newCall(request.build()).execute().use { r ->
                 if (r.code != 200) throw IOException("Download error ${r.code}")
                 val body = r.body ?: throw IOException("Empty download")
                 val total = body.contentLength()

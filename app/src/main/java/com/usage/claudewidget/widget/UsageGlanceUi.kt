@@ -226,7 +226,9 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
             BottomBar()
         }
         if (s.updates.isNotEmpty()) UpdateButton(updateText(s.updates, inner.value - 24f))
-        Spacer(GlanceModifier.height(4.dp))
+        // The round channel icons need more room above the line than the rows between them do.
+        val iconsAbove = s.channels.isNotEmpty() && pinned && !s.bottomBar && s.updates.isEmpty()
+        Spacer(GlanceModifier.height(if (iconsAbove) 12.dp else 6.dp))
         Strip(s.updated, openApp, roomy = width >= WIDE_MIN_WIDTH)
     }
 }

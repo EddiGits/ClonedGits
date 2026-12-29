@@ -1,6 +1,10 @@
 package com.usage.claudewidget
 
 import com.usage.claudewidget.update.AppRelease
+import com.usage.claudewidget.update.GitHubKey
+import com.usage.claudewidget.update.MyApp
+import com.usage.claudewidget.update.MyApps
+import com.usage.claudewidget.update.Offer
 import com.usage.claudewidget.update.Release
 import com.usage.claudewidget.update.Updates
 import com.usage.claudewidget.update.updateText
@@ -61,6 +65,39 @@ class ReleaseTest {
         assertEquals(found, AppRelease.fromText(found.joinToString("\n")))
         assertEquals(emptyList<AppRelease>(), AppRelease.fromText(null))
         assertEquals("1.9", Release.newest(list("apk-ai-usage-1.9", "apk/com.example.notes/9.9-99"))!!.version)
+    }
+
+    @Test fun privateFilesNeedTheKeyAndPublicOnesDoNot() {
+        val public = AppRelease.newest(list("apk/com.example.notes/1.0-1", "apk/com.example.recipes/3.0-3"))
+        val private = AppRelease.newest(list("apk/com.example.notes/1.1-2", "apk/com.example.weather/2.0-5"), isPrivate = true)
+        val all = AppRelease.newestOf(public + private).associateBy { it.packageName }
+        assertEquals(setOf("com.example.notes", "com.example.recipes", "com.example.weather"), all.keys)
+        assertTrue(all.getValue("com.example.notes").isPrivate)
+        assertFalse(all.getValue("com.example.recipes").isPrivate)
+        assertEquals("api.github.com", java.net.URI(all.getValue("com.example.weather").url).host)
+        assertEquals(all.values.toList(), AppRelease.fromText(all.values.joinToString("\n")))
+    }
+
+    @Test fun troubleWithTheKeyIsSaidInWords() {
+        assertNull(GitHubKey.problem(200))
+        assertNull(GitHubKey.problem(503)) // only for now
+        assertTrue("make a new one" in GitHubKey.problem(401)!!)
+        assertTrue("can't open the repository" in GitHubKey.problem(404)!!)
+    }
+
+    @Test fun appsFromAStoreAreNotTheUsersOwn() {
+        assertTrue(MyApps.isFromAFile(null, "me"))
+        assertTrue(MyApps.isFromAFile("com.google.android.packageinstaller", "me"))
+        assertTrue(MyApps.isFromAFile("me", "me"))
+        assertFalse(MyApps.isFromAFile("com.android.vending", "me"))
+    }
+
+    @Test fun everyAppSaysWhereItStands() {
+        val offer = Offer("a", "A", "2", "1", "")
+        assertEquals(MyApp.State.Update(offer), MyApps.state(offer, published = true, hasKey = false))
+        assertEquals(MyApp.State.UpToDate, MyApps.state(null, published = true, hasKey = false))
+        assertEquals(MyApp.State.NeedsKey, MyApps.state(null, published = false, hasKey = false))
+        assertEquals(MyApp.State.NothingPublished, MyApps.state(null, published = false, hasKey = true))
     }
 
     @Test fun theButtonNamesTheApps() {
