@@ -9,6 +9,9 @@
 .cxx
 app/build/
 
+# The Firebase project's file (never commit it)
+google-services.json
+
 # Release signing (never commit these)
 /.signing/
 *.keystore

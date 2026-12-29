@@ -101,6 +101,8 @@ The menu button opens a pop-up over the home screen with your Claude Code sessio
 
 Every refresh, about each 15 minutes or at a tap on a refresh button, looks at the branch names of this repository. Each version is on a branch `apk-ai-usage-<version>` as `release/AI-Usage-<version>.apk`, so publishing one needs nothing else. When a newer one is there, the widget shows an **Update** button, and the app has one too. A tap downloads it, checks that it is a newer version of this app with the same signature, and installs it. Android asks once to allow installs from AI Usage, and may ask to confirm the update.
 
+A build with a `google-services.json` in `app/` is also told at once, through Firebase Cloud Messaging: a message to the topic `update-com.usage.claudewidget` makes it look for the new version right away. The message's text is never read or shown. Without that file, which is gitignored, the app builds and works the same and only looks at each refresh. The part that listens, `com/eddigits/updatepush/UpdatePush.kt`, isn't tied to this app; its first lines say how to use it in another one.
+
 ## 🧩 Adding a service
 
 To add a service, implement `UsageService`, add its parser to `ServiceParsers`, and list it in `Services.ALL`.
@@ -113,7 +115,7 @@ The widget snaps between a **Compact** layout (mascot + two mini bars + percenta
 
 ## 🔒 Security notes
 
-Credentials (`sessionKey`, `cf_clearance`, User-Agent, org ID) are stored in `EncryptedSharedPreferences` backed by the Android Keystore, and `android:allowBackup="false"` keeps them out of cloud backups. The `sessionKey` is as sensitive as your account password (anyone who extracts it can act as you), so treat a rooted or compromised device accordingly. No secrets are stored in the repo or baked into the APK.
+Credentials (`sessionKey`, `cf_clearance`, User-Agent, org ID) are stored in `EncryptedSharedPreferences` backed by the Android Keystore, and `android:allowBackup="false"` keeps them out of cloud backups. The `sessionKey` is as sensitive as your account password (anyone who extracts it can act as you), so treat a rooted or compromised device accordingly. No secrets are stored in the repo or baked into the APK. An APK built with Firebase carries the Firebase project's public client identifiers, which can't send messages.
 
 ---
 

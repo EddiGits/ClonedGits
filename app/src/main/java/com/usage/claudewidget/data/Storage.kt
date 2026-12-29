@@ -147,6 +147,11 @@ class Storage private constructor(
         get() = snapshot.getLong("update_checked", 0L)
         set(v) = snapshot.edit().putLong("update_checked", v).apply()
 
+    /** This phone is signed up to be told when a new version is out. */
+    var pushOn: Boolean
+        get() = snapshot.getBoolean("update_push", false)
+        set(v) = snapshot.edit().putBoolean("update_push", v).apply()
+
     /** When a service was last asked, whether or not it answered. */
     fun serviceTriedAt(id: String): Long = snapshot.getLong("svc_${id}_tried", 0L)
 

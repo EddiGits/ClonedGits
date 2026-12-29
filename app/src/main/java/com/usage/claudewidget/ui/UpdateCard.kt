@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.usage.claudewidget.update.Push
 import com.usage.claudewidget.update.Updates
 import com.usage.claudewidget.widget.UsageWidget
 import kotlinx.coroutines.launch
@@ -34,6 +35,11 @@ fun UpdateCard() {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Version ${Updates.installed(context)}", style = MaterialTheme.typography.titleMedium)
+            Text(
+                if (Push.isOn(context)) "Told at once when a new version is out."
+                else "Looks for a new version at every refresh.",
+                style = MaterialTheme.typography.bodySmall,
+            )
             message?.let { Text(it) }
             val new = waiting
             if (new != null) {

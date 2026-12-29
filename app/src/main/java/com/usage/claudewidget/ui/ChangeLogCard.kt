@@ -18,6 +18,9 @@ import androidx.compose.ui.unit.dp
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.9" to listOf(
+        "The Update button shows as soon as a new version is out; every refresh still looks too",
+    ),
     "1.8" to listOf(
         "Drag your Claude Duet channels into any order; the widget follows at once",
         "Refresh button beside the last check; every refresh button also looks for a new version",

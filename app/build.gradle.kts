@@ -6,6 +6,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Firebase tells the app when a new version is out. Its file is gitignored; a build without it
+// works, and then only looks for a new version at each refresh.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 // Load release signing config from a gitignored keystore.properties, if present.
 // Without it (e.g. a fresh clone), the release build simply stays unsigned and
 // everything still compiles.
@@ -26,8 +30,8 @@ android {
         applicationId = "com.usage.claudewidget"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.8"
+        versionCode = 12
+        versionName = "1.9"
     }
 
     signingConfigs {
@@ -83,6 +87,9 @@ dependencies {
 
     // Networking
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Told at once when a new version is out
+    implementation("com.google.firebase:firebase-messaging:24.1.2")
 
     // Encrypted storage
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
