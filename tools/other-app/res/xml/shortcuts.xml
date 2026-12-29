@@ -1,0 +1,19 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="new" android:enabled="true" android:shortcutShortLabel="@string/n">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="com.example.chat" android:targetClass="com.example.chat.Main"/>
+    <intent android:action="com.example.NEW" android:targetPackage="com.example.chat" android:targetClass="com.example.chat.Compose" android:data="example://new">
+      <extra android:name="from" android:value="shortcut"/>
+    </intent>
+    <categories android:name="android.shortcut.conversation"/>
+  </shortcut>
+  <shortcut android:shortcutId="voice" android:shortcutLongLabel="@string/vl">
+    <intent android:action="com.example.VOICE" android:targetPackage="com.example.chat" android:targetClass="com.example.chat.Compose"/>
+  </shortcut>
+  <shortcut android:shortcutId="off" android:enabled="@bool/no" android:shortcutShortLabel="@string/off">
+    <intent android:action="com.example.VOICE" android:targetPackage="com.example.chat" android:targetClass="com.example.chat.Compose"/>
+  </shortcut>
+  <shortcut android:shortcutId="hidden" android:shortcutShortLabel="@string/hid">
+    <intent android:action="com.example.VOICE" android:targetPackage="com.example.chat" android:targetClass="com.example.chat.Secret"/>
+  </shortcut>
+  <share-target android:targetClass="com.example.chat.Share"><data android:mimeType="text/plain"/></share-target>
+</shortcuts>

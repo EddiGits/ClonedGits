@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page">#F3F3F8</color>
+    <color name="card">#FFFFFF</color>
+    <color name="field">#E3E4EE</color>
+    <color name="text">#1A1B20</color>
+    <color name="text2">#5B5E69</color>
+    <color name="accent">#3D5AA9</color>
+    <color name="tint">#DCE2F9</color>
+    <color name="ripple">#1F3D5AA9</color>
+    <color name="icon_background">#2F4FA8</color>
+    <color name="icon_plain">#FFFFFF</color>
+</resources>

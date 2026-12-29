@@ -1,0 +1,136 @@
+# Title | action | row to highlight | other words people type
+# An entry is left out on a phone that has no screen for its action.
+Settings|android.settings.SETTINGS||phone settings
+Wi-Fi|android.settings.WIFI_SETTINGS||wifi wireless internet network password
+Internet|android.settings.NETWORK_PROVIDER_SETTINGS||wifi mobile data network
+Wi-Fi preferences|android.settings.WIFI_IP_SETTINGS||wifi ip mac address
+Saved Wi-Fi networks|android.settings.WIFI_SAVED_NETWORK_SETTINGS||wifi password forget
+Wi-Fi calling|android.settings.WIFI_CALLING_SETTINGS||vowifi
+Network and internet|android.settings.WIRELESS_SETTINGS||connections sim
+Airplane mode|android.settings.AIRPLANE_MODE_SETTINGS||flight mode
+Mobile network|android.settings.NETWORK_OPERATOR_SETTINGS||sim 4g 5g lte preferred network type carrier operator volte
+Data roaming|android.settings.DATA_ROAMING_SETTINGS||roaming sim international
+SIM cards|android.settings.MANAGE_ALL_SIM_PROFILES_SETTINGS||esim dual sim
+Access point names|android.settings.APN_SETTINGS||apn mobile data
+Data usage|android.settings.DATA_USAGE_SETTINGS||mobile data limit
+Data Saver|android.settings.DATA_SAVER_SETTINGS||mobile data background
+Hotspot and tethering|android.settings.TETHER_SETTINGS||wifi share internet usb tethering
+Wi-Fi hotspot|com.android.settings.WIFI_TETHER_SETTINGS||share internet tether
+VPN|android.settings.VPN_SETTINGS||private network
+Private DNS|android.settings.WIRELESS_SETTINGS|private_dns_settings|adguard dns block ads
+Bluetooth|android.settings.BLUETOOTH_SETTINGS||pair headphones earbuds connected devices
+Connection preferences|com.android.settings.ADVANCED_CONNECTED_DEVICE_SETTINGS||nfc cast print
+NFC|android.settings.NFC_SETTINGS||tap pay contactless
+Contactless payments|android.settings.NFC_PAYMENT_SETTINGS||tap and pay wallet default payment
+Cast|android.settings.CAST_SETTINGS||screen mirror wireless display smart view tv
+Printing|android.settings.ACTION_PRINT_SETTINGS||printer
+Display|android.settings.DISPLAY_SETTINGS||screen brightness
+Dark theme|android.settings.DARK_THEME_SETTINGS||dark mode night
+Night Light|android.settings.NIGHT_DISPLAY_SETTINGS||blue light eye comfort
+Screen timeout|android.settings.SCREEN_TIMEOUT_SETTINGS||sleep auto lock screen off
+Adaptive brightness|android.settings.ADAPTIVE_BRIGHTNESS_SETTINGS||auto brightness
+Auto-rotate screen|android.settings.AUTO_ROTATE_SETTINGS||rotation landscape
+Screen colors|android.settings.COLOR_MODE_SETTINGS||vivid natural
+Display size and text|android.settings.TEXT_READING_SETTINGS||font size bigger zoom
+Screen saver|android.settings.DREAM_SETTINGS||daydream
+Lock screen|android.settings.LOCK_SCREEN_SETTINGS||always on display
+Lock screen notifications|android.settings.LOCK_SCREEN_NOTIFICATIONS_SETTINGS||hide sensitive
+Wallpaper|android.settings.WALLPAPER_SETTINGS||background home screen
+Home app|android.settings.HOME_SETTINGS||launcher default
+Navigation mode|com.android.settings.NAVIGATION_MODE_SETTINGS||gestures three buttons back
+Gesture navigation|com.android.settings.GESTURE_NAVIGATION_SETTINGS||back sensitivity
+One-handed mode|android.settings.action.ONE_HANDED_SETTINGS||
+Press and hold power button|android.settings.ACTION_POWER_MENU_SETTINGS||assistant power menu
+Double press power button|android.settings.action.DOUBLE_TAP_POWER_SETTINGS||camera wallet
+Sound and vibration|android.settings.SOUND_SETTINGS||volume ringtone mute silent
+Do Not Disturb|android.settings.ZEN_MODE_SETTINGS||dnd modes silent focus
+Do Not Disturb schedules|android.settings.ZEN_MODE_AUTOMATION_SETTINGS||dnd automatic
+Do Not Disturb access|android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS||dnd app permission
+Notifications|android.settings.NOTIFICATION_SETTINGS||alerts
+App notifications|android.settings.ALL_APPS_NOTIFICATION_SETTINGS||block alerts per app
+Notification history|android.settings.NOTIFICATION_HISTORY||dismissed deleted message
+Notification access|android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS||listener read notifications
+Bubbles|android.settings.NOTIFICATION_BUBBLE_SETTINGS||chat heads
+Conversations|android.settings.CONVERSATION_SETTINGS||priority chats
+Flash notifications|android.settings.FLASH_NOTIFICATIONS_SETTINGS||camera flash
+Battery|android.intent.action.POWER_USAGE_SUMMARY||power usage charge
+Battery Saver|android.settings.BATTERY_SAVER_SETTINGS||power saving
+Battery optimization|android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS||doze background unrestricted
+Storage|android.settings.INTERNAL_STORAGE_SETTINGS||space free up memory card
+All apps|android.settings.MANAGE_ALL_APPLICATIONS_SETTINGS||app info uninstall force stop clear cache
+Default apps|android.settings.MANAGE_DEFAULT_APPS_SETTINGS||browser phone sms launcher assistant
+Assist and voice input|android.settings.VOICE_INPUT_SETTINGS||digital assistant gemini google default
+Special app access|android.settings.SPECIAL_ACCESS_SETTINGS||permissions
+Install unknown apps|android.settings.MANAGE_UNKNOWN_APP_SOURCES||apk unknown sources sideload
+Display over other apps|android.settings.action.MANAGE_OVERLAY_PERMISSION||overlay draw on top floating
+Modify system settings|android.settings.action.MANAGE_WRITE_SETTINGS||write settings permission
+All files access|android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION||storage permission
+Usage access|android.settings.USAGE_ACCESS_SETTINGS||app usage data permission
+Alarms and reminders access|android.settings.REQUEST_SCHEDULE_EXACT_ALARM||exact alarm permission
+Picture-in-picture|android.settings.PICTURE_IN_PICTURE_SETTINGS||pip floating video
+Premium SMS access|android.settings.PREMIUM_SMS_SETTINGS||paid message
+Opening links|android.settings.MANAGE_DOMAIN_URLS||open by default supported links
+Cloned apps|android.settings.MANAGE_CLONED_APPS_SETTINGS||dual apps second whatsapp
+App aspect ratio|android.settings.MANAGE_USER_ASPECT_RATIO_SETTINGS||full screen
+Location|android.settings.LOCATION_SOURCE_SETTINGS||gps
+Location services|android.settings.LOCATION_SCANNING_SETTINGS||gps wifi scanning
+Security|android.settings.SECURITY_SETTINGS||screen lock pin pattern password find my device
+Fingerprint|android.settings.FINGERPRINT_SETTINGS||biometric unlock
+Face unlock|android.settings.FACE_SETTINGS||biometric
+Fingerprint and face|android.settings.COMBINED_BIOMETRICS_SETTINGS||biometric unlock
+Privacy|android.settings.PRIVACY_SETTINGS||permission manager
+Camera and microphone privacy|android.settings.PRIVACY_CONTROLS||mic block sensor
+Passwords and accounts|android.settings.SYNC_SETTINGS||google account sync passkey autofill
+Add an account|android.settings.ADD_ACCOUNT_SETTINGS||google sign in
+Users|android.settings.USER_SETTINGS||guest multiple users
+Emergency|android.settings.EMERGENCY_SETTINGS||sos safety
+Accessibility|android.settings.ACCESSIBILITY_SETTINGS||talkback installed services
+Magnification|android.settings.MAGNIFICATION_SETTINGS||zoom
+Captions|android.settings.CAPTIONING_SETTINGS||subtitles live caption
+Color inversion|android.settings.COLOR_INVERSION_SETTINGS||invert
+Color correction|com.android.settings.ACCESSIBILITY_COLOR_SPACE_SETTINGS||color blind grayscale
+Extra dim|android.settings.REDUCE_BRIGHT_COLORS_SETTINGS||reduce brightness
+Text-to-speech|com.android.settings.TTS_SETTINGS||tts voice speech rate
+Languages|android.settings.LOCALE_SETTINGS||language region
+App languages|android.settings.APP_LOCALE_SETTINGS||per app language
+Keyboard|android.settings.INPUT_METHOD_SETTINGS||input method gboard typing on-screen
+Physical keyboard|android.settings.HARD_KEYBOARD_SETTINGS||bluetooth keyboard layout
+Personal dictionary|android.settings.USER_DICTIONARY_SETTINGS||words shortcut typing
+Date and time|android.settings.DATE_SETTINGS||clock time zone
+About phone|android.settings.DEVICE_INFO_SETTINGS||model number imei build number android version device name
+System update|android.settings.SYSTEM_UPDATE_SETTINGS||software update ota
+WebView|android.settings.WEBVIEW_SETTINGS||implementation
+Developer options|android.settings.APPLICATION_DEVELOPMENT_SETTINGS||development debug
+Wireless debugging|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|toggle_adb_wireless|adb over wifi pair shizuku developer options
+USB debugging|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|enable_adb|adb developer options
+Revoke USB debugging authorizations|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|clear_adb_keys|adb developer options
+Default USB configuration|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|default_usb_configuration|file transfer mtp developer options
+Stay awake while charging|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|keep_screen_on|screen always on developer options
+OEM unlocking|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|oem_unlock_enable|bootloader developer options
+Running services|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|running_apps|ram memory developer options
+Quick settings developer tiles|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|quick_settings_tiles|developer options
+WebView implementation|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|select_webview_provider|developer options
+Automatic system updates|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|ota_disable_automatic_update|ota developer options
+Verify apps over USB|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|verify_apps_over_usb|adb install developer options
+Logger buffer sizes|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|select_logd_size|logcat developer options
+Show refresh rate|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|show_refresh_rate|hz fps developer options
+Force peak refresh rate|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|pref_key_peak_refresh_rate|hz 120 developer options
+Mobile data always active|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|mobile_data_always_on|developer options
+Wi-Fi scan throttling|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|wifi_scan_throttling|developer options
+Show taps|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|show_touches|touches screen recording developer options
+Pointer location|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|pointer_location|touch coordinates developer options
+Show layout bounds|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|debug_layout|developer options
+Window animation scale|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|window_animation_scale|speed faster developer options
+Transition animation scale|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|transition_animation_scale|speed faster developer options
+Animator duration scale|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|animator_duration_scale_pref_key|speed faster developer options
+Smallest width|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|density|dpi density developer options
+Override force-dark|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|hwui_force_dark|dark mode developer options
+Disable screen share protections|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|disable_screen_share_protections_for_apps_and_notifications|developer options
+Don't keep activities|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|immediately_destroy_activities|developer options
+Background process limit|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|app_process_limit|developer options
+Disable child process restrictions|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|disable_phantom_process_monitor|termux phantom developer options
+Standby apps|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|inactive_apps|bucket developer options
+Force activities to be resizable|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|force_resizable_activities|split screen developer options
+Freeform windows|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|enable_freeform_support|desktop mode developer options
+Select mock location app|android.settings.APPLICATION_DEVELOPMENT_SETTINGS|mock_location_app|fake gps developer options
+Search inside phone settings|android.settings.APP_SEARCH_SETTINGS||find a setting

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="DialogTheme" parent="@android:style/Theme.DeviceDefault.Dialog.MinWidth">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@drawable/card</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phone Search</string>
+    <string name="hint">Search your phone</string>
+    <string name="widget_name">Search bar</string>
+    <string name="prefs_title">Search settings</string>
+    <string name="add_link_title">Add to search</string>
+    <bool name="can_be_assistant">false</bool>
+</resources>

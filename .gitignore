@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+*.apk
+*.keystore
+*.jks
+.signing/
+!app/src/test/resources/other-app.apk
