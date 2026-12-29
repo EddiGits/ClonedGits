@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.provider.Settings
 
 /** The phone's battery as Android last reported it. */
 data class Battery(val pct: Int, val charging: Boolean) {
@@ -23,6 +24,13 @@ data class Battery(val pct: Int, val charging: Boolean) {
                 report.getIntExtra(BatteryManager.EXTRA_SCALE, -1),
                 report.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0),
             )
+        }
+
+        /** The phone's battery settings, or all of its settings where it has no page of that kind. */
+        fun settings(context: Context): Intent {
+            val battery = Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
+            val page = if (battery.resolveActivity(context.packageManager) != null) battery else Intent(Settings.ACTION_SETTINGS)
+            return page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
         fun of(level: Int, scale: Int, plugged: Int): Battery? =

@@ -54,17 +54,25 @@ data class RingVolume(val pct: Int, val mode: Mode) {
             return RingVolume(pct, mode)
         }
 
+        /** Whether the phone rings as a tap wants it to. */
+        fun isAsTapped(context: Context): Boolean {
+            val audio = context.getSystemService(AudioManager::class.java) ?: return true
+            return audio.getStreamVolume(AudioManager.STREAM_RING) == tapStep(audio.getStreamMaxVolume(AudioManager.STREAM_RING))
+        }
+
         /** The phone's own step that is nearest to [TAP_PCT]. */
         fun tapStep(max: Int): Int = (max * TAP_PCT / 100f).roundToInt()
 
         /**
-         * Rings at [TAP_PCT] from now on. Throws a SecurityException where that would end silent mode
+         * Rings at [TAP_PCT] from now on, and shows the phone's own volume bar as its keys do. Throws a SecurityException where that would end silent mode
          * or Do Not Disturb, which Android only lets an app do that the user allowed to.
          */
         fun setToTap(context: Context) {
             val audio = context.getSystemService(AudioManager::class.java) ?: return
             if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
-            audio.setStreamVolume(AudioManager.STREAM_RING, tapStep(audio.getStreamMaxVolume(AudioManager.STREAM_RING)), 0)
+            audio.setStreamVolume(
+                AudioManager.STREAM_RING, tapStep(audio.getStreamMaxVolume(AudioManager.STREAM_RING)), AudioManager.FLAG_SHOW_UI,
+            )
         }
     }
 }

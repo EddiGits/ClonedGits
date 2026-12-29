@@ -9,6 +9,11 @@ private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.14" to listOf(
+        "A tap on the battery opens the phone's battery settings",
+        "A tap on the ring volume also shows the phone's volume bar",
+        "The label under the ring volume isn't cut off any more",
+    ),
     "1.13" to listOf(
         "Battery and ring volume as round gauges, side by side",
         "A full search bar beside the refresh button",

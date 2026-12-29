@@ -166,7 +166,7 @@ fun PhoneSection() {
         storage.ringLow = it
         changed()
     }
-    Quiet("A tap on the ring volume sets it to 80%.")
+    Quiet("A tap on the battery opens its settings. A tap on the ring volume sets it to 80% and shows the volume bar.")
 }
 
 @Composable

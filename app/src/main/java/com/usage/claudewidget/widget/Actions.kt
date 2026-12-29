@@ -3,6 +3,7 @@ package com.usage.claudewidget.widget
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.glance.GlanceId
@@ -12,6 +13,7 @@ import com.usage.claudewidget.R
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.work.RefreshScheduler
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** Tap action when the widget is healthy: kick off an immediate refresh. */
@@ -46,7 +48,7 @@ class ToggleRowAction : ActionCallback {
     }
 }
 
-/** Tap on the ring volume line: ring at 80%, or ask for what Android wants first. */
+/** Tap on the ring volume: ring at 80% and show the volume bar, or ask for what Android wants first. */
 class SetRingAction : ActionCallback {
     override suspend fun onAction(
         context: Context,
@@ -55,6 +57,14 @@ class SetRingAction : ActionCallback {
     ) {
         try {
             RingVolume.setToTap(context)
+            // Android 17 ignores a change by an app without a running service, and says nothing. Its own
+            // sliders let the user do it by hand then.
+            delay(300)
+            if (!RingVolume.isAsTapped(context) && Build.VERSION.SDK_INT >= 29) {
+                runCatching {
+                    context.startActivity(Intent(Settings.Panel.ACTION_VOLUME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
         } catch (_: SecurityException) {
             withContext(Dispatchers.Main) {
                 Toast.makeText(

@@ -454,7 +454,8 @@ private fun BatteryTile(battery: Battery, low: Int, modifier: GlanceModifier) = 
     if (battery.charging) R.drawable.ic_bolt else R.drawable.ic_battery,
     "${battery.pct}%",
     if (battery.charging) "Charging" else "Battery",
-    modifier,
+    modifier.clickable(actionStartActivity(Battery.settings(LocalContext.current))),
+    description = "Open battery settings",
 )
 
 @Composable
