@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -70,7 +71,12 @@ fun ServiceCard(service: UsageService, version: Int, onChanged: () -> Unit) {
     }
 
     val login = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        check()
+        if (service.connect is Connect.WebLogin || service.isConnected(storage)) check()
+    }
+    var whole by remember { mutableStateOf(false) }
+
+    fun openPage(url: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     }
 
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -79,10 +85,22 @@ fun ServiceCard(service: UsageService, version: Int, onChanged: () -> Unit) {
 
             if (connected && snapshot != null) {
                 snapshot.meters.forEach { m ->
-                    Text("${m.label}: ${m.value ?: "${(m.usedPct ?: 0f).roundToInt()}% used"}")
+                    val used = m.usedPct?.let { "${it.roundToInt()}% used" }
+                    Text("${m.label}: ${listOfNotNull(used, m.value).joinToString(" · ")}")
                 }
                 if (snapshot.detail.isNotBlank()) {
                     Text(snapshot.detail, style = MaterialTheme.typography.bodySmall)
+                }
+                snapshot.whole?.let { all ->
+                    TextButton(onClick = { whole = !whole }) { Text(if (whole) "All credits ▴" else "All credits ▾") }
+                    if (whole) {
+                        Text("${all.label}: ${all.value}")
+                        LinearProgressIndicator(
+                            progress = { (all.usedPct ?: 0f) / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text("${(all.usedPct ?: 0f).roundToInt()}% used", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
             val message = when {
@@ -119,11 +137,7 @@ fun ServiceCard(service: UsageService, version: Int, onChanged: () -> Unit) {
                                     check()
                                 },
                             ) { Text("Save key") }
-                            TextButton(onClick = {
-                                runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.keyPageUrl)))
-                                }
-                            }) { Text("Open key page") }
+                            TextButton(onClick = { openPage(c.keyPageUrl) }) { Text("Open key page") }
                         }
                     }
                     is Connect.WebLogin -> {
@@ -135,6 +149,24 @@ fun ServiceCard(service: UsageService, version: Int, onChanged: () -> Unit) {
                             )
                         }) { Text("Sign in") }
                     }
+                    is Connect.WebPage -> {
+                        Text(c.hint, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "Press Done at the top once your billing page shows.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Button(enabled = !busy, onClick = {
+                            login.launch(
+                                Intent(context, LoginActivity::class.java)
+                                    .putExtra(LoginActivity.EXTRA_SERVICE, service.id)
+                            )
+                        }) { Text("Sign in") }
+                    }
+                }
+            }
+            if (service.links.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    service.links.forEach { (name, url) -> TextButton(onClick = { openPage(url) }) { Text(name) } }
                 }
             }
             if (connected) {

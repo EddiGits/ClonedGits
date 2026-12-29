@@ -10,25 +10,43 @@ import org.junit.Test
 class ServiceParsersTest {
     private val now = 1_798_530_000_000L // Dec 2026
 
-    @Test fun elevenLabsShowsRemainingCredits() {
+    @Test fun elevenLabsCountsOnlyThisMonthsCredits() {
         val s = ServiceParsers.elevenLabs(
-            """{"tier":"creator","character_count":15800,"character_limit":100000,
+            """{"tier":"pro","character_count":400000,"character_limit":6000000,
                "next_character_count_reset_unix":1799600000,"status":"active"}""", now,
         )
         val m = s.meters.single()
-        assertEquals("84,200 left", m.value)
-        assertEquals(15.8f, m.usedPct!!, 0.01f)
+        assertEquals("1.6M left", m.figure(preferNumber = true))
+        assertEquals("20%", m.figure(preferNumber = false))
         assertEquals(1_799_600_000_000L, m.resetsAtEpochMs)
-        assertEquals("15,800 of 100,000 credits used · creator plan", s.detail)
+        assertEquals("400,000 of this month's 2,000,000 used · pro plan", s.detail)
+        assertEquals("5,600,000 left of 6,000,000", s.whole!!.value)
+        assertEquals(6.67f, s.whole!!.usedPct!!, 0.01f)
     }
 
-    @Test fun elevenLabsOverageAndMissingResetStayReadable() {
-        val m = ServiceParsers.elevenLabs(
-            """{"character_count":120,"character_limit":100,"next_character_count_reset_unix":null,"tier":null}""", now,
-        ).meters.single()
-        assertEquals("0 left", m.value)
-        assertEquals(100f, m.usedPct!!, 0f)
-        assertEquals(0L, m.resetsAtEpochMs)
+    @Test fun elevenLabsPastTheMonthShowsNothingLeft() {
+        val s = ServiceParsers.elevenLabs("""{"character_count":2500000,"character_limit":6000000}""", now)
+        assertEquals("0 left", s.meters.single().value)
+        assertEquals("100%", s.meters.single().figure(preferNumber = false))
+        assertEquals("3,500,000 left of 6,000,000", s.whole!!.value)
+    }
+
+    @Test fun elevenLabsSmallerPlanCountsItsOwnLimit() {
+        val s = ServiceParsers.elevenLabs(
+            """{"character_count":15800,"character_limit":100000,"next_character_count_reset_unix":null,"tier":null}""", now,
+        )
+        assertEquals("84k left", s.meters.single().value)
+        assertEquals(15.8f, s.meters.single().usedPct!!, 0.01f)
+        assertEquals(0L, s.meters.single().resetsAtEpochMs)
+        assertNull(s.whole)
+    }
+
+    @Test fun shortNumbersNeverPromiseTooMuch() {
+        assertEquals(
+            listOf("0", "950", "1k", "2.8k", "9.9k", "16k", "999k", "1M", "1.6M", "1.9M", "2M"),
+            listOf(0.0, 950.0, 1000.0, 2869.0, 9999.0, 16_300.0, 999_999.0, 1e6, 1_685_638.0, 1_999_999.0, 2e6)
+                .map(ServiceParsers::short),
+        )
     }
 
     @Test fun elevenLabsRefusalNamesPermission() {
@@ -48,7 +66,8 @@ class ServiceParsersTest {
                "current_period_end":"1799600000"}""", now,
         )
         val m = s.meters.single()
-        assertEquals("2,869 left", m.value)
+        assertEquals("2.8k left", m.figure(preferNumber = true))
+        assertEquals("66%", m.figure(preferNumber = false))
         assertEquals(65.775f, m.usedPct!!, 0.01f)
         assertEquals(1_799_600_000_000L, m.resetsAtEpochMs)
         assertEquals("Left: monthly 1,369 of 4,000 · daily 0 of 300 · free 1,500", s.detail)
@@ -60,7 +79,8 @@ class ServiceParsersTest {
                "next_refresh_time":1798560000}}""", now,
         ).meters.single()
         assertNull(m.usedPct)
-        assertEquals("300 left", m.value)
+        // No monthly amount to be a share of, so the number shows either way.
+        assertEquals("300 left", m.figure(preferNumber = false))
         assertEquals(1_798_560_000_000L, m.resetsAtEpochMs)
     }
 
@@ -125,6 +145,10 @@ class ServiceParsersTest {
     @Test fun snapshotSurvivesStorage() {
         val s = ServiceParsers.manus("""{"total_credits":5}""", now)
         assertEquals(s, ServiceSnapshot.fromJson(s.toJson()))
+        val whole = ServiceParsers.elevenLabs("""{"character_count":5,"character_limit":6000000}""", now)
+        assertEquals(whole, ServiceSnapshot.fromJson(whole.toJson()))
+        // Stored by version 1.4, before there was a whole.
+        assertNull(ServiceSnapshot.fromJson("""{"detail":"","fetched_at":1,"meters":[]}""")!!.whole)
         assertNull(ServiceSnapshot.fromJson("junk"))
     }
 }

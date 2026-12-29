@@ -46,15 +46,20 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    SetupScreen()
+                    SetupScreen(addChannels = intent?.action == ACTION_CHANNELS)
                 }
             }
         }
     }
+
+    companion object {
+        /** Opens the app with the channels at the top, for the plus on the widget. */
+        const val ACTION_CHANNELS = "com.usage.claudewidget.CHANNELS"
+    }
 }
 
 @androidx.compose.runtime.Composable
-private fun SetupScreen() {
+private fun SetupScreen(addChannels: Boolean) {
     val context = LocalContext.current
     val storage = remember { Storage.get(context) }
     val scope = rememberCoroutineScope()
@@ -78,6 +83,7 @@ private fun SetupScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("AI Usage", style = MaterialTheme.typography.headlineSmall)
+        if (addChannels) ChannelsCard(signedIn = storage.isLoggedIn, lookNow = true)
         Text("Claude", style = MaterialTheme.typography.titleMedium)
         Text(status, style = MaterialTheme.typography.bodyMedium)
 
@@ -89,8 +95,8 @@ private fun SetupScreen() {
             ServiceCard(service, version, onChanged = { version++ })
         }
 
-        ChannelsCard(signedIn = storage.isLoggedIn)
-        WidgetCard()
+        if (!addChannels) ChannelsCard(signedIn = storage.isLoggedIn, lookNow = false)
+        WidgetCard(version)
 
         OutlinedButton(onClick = {
             scope.launch {

@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetHostView
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -20,8 +21,8 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.provideContent
 import androidx.test.core.app.ApplicationProvider
-import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.services.Services
+import com.usage.claudewidget.widget.ChannelChip
 import com.usage.claudewidget.widget.ExtraMeter
 import com.usage.claudewidget.widget.ResetTime
 import com.usage.claudewidget.widget.ServiceMeter
@@ -72,8 +73,8 @@ class WidgetPreviewTest {
                 ServiceMeter("ChatGPT 5-hour", "12%", 12, ResetTime("2h")),
                 ServiceMeter("ChatGPT weekly", "93%", 93, ResetTime("5d")),
             ),
-            rows("manus", null, ServiceMeter("Manus credits", "2,869 left", 66, ResetTime("12d"))),
-            rows("elevenlabs", null, ServiceMeter("ElevenLabs credits", "84,200 left", 16, ResetTime("12d"))),
+            rows("manus", null, ServiceMeter("Manus credits", "66%", 66, ResetTime("12d"))),
+            rows("elevenlabs", null, ServiceMeter("ElevenLabs credits", "16%", 16, ResetTime("12d"))),
         ),
         anyService = true,
     )
@@ -90,37 +91,64 @@ class WidgetPreviewTest {
     private val channels = full.copy(
         fiveHourPct = null,
         channels = listOf("Home", "Projects", "Research", "Website", "Budget").map {
-            ChannelLink(it, "https://claude.ai/messages/example")
+            ChannelChip(it, "https://claude.ai/messages/example")
         },
+        claudeExpanded = true,
     )
 
     private val mixed = full.copy(needsLogin = true, hasData = false, extras = emptyList())
 
     @Test fun drawWide() = draw(
         "wide", full, 370, 480,
-        "6:06 PM", "Claude 5-hour", "Claude weekly · All models", "Claude weekly · Fable",
-        "ChatGPT weekly", "Resets in 5d · ", "93%", "Manus credits", "ElevenLabs credits", "84,200 left",
+        "Checked 6:06 PM", "Claude 5-hour", "Claude weekly",
+        "ChatGPT weekly", "Resets in 5d · ", "93%", "Manus credits", "ElevenLabs credits", "16%",
     )
     @Test fun drawWithoutBar() =
-        draw("no-bar", channels.copy(bottomBar = false), 300, 420, "Claude · All models", "ElevenLabs credits", "Home")
+        draw("no-bar", channels.copy(bottomBar = false), 300, 420, "All models", "Fable", "ElevenLabs credits", "Home", "Checked 6:06 PM")
     @Test fun drawOldFigures() = draw(
         "old-figures",
         full.copy(claudeOldAsOf = "2:10 PM", services = full.services.map { it.copy(oldAsOf = "1:55 PM") }),
-        300, 480, "as of 2:10 PM · ", "as of 1:55 PM · ", "84,200 left",
+        300, 480, "as of 2:10 PM · ", "as of 1:55 PM · ", "16%",
     )
     @Test fun drawResetSoon() = draw(
-        "reset-soon", full.copy(fiveHourPct = null, sevenDayResets = ResetTime("9h", soon = true)),
+        "reset-soon", full.copy(fiveHourPct = null, claudeExpanded = true, sevenDayResets = ResetTime("9h", soon = true)),
         300, 420, "Resets in 9h · ", "Resets in 4d · ",
     )
+    @Test fun drawIcons() {
+        val picture = Bitmap.createBitmap(84, 84, Bitmap.Config.ARGB_8888)
+        Canvas(picture).drawCircle(42f, 42f, 42f, Paint().apply { color = 0xFF2F7DE1.toInt() })
+        val mixedIcons = channels.copy(
+            claudeExpanded = false,
+            channels = listOf(
+                ChannelChip("Home", "https://claude.ai/messages/example", image = picture),
+                ChannelChip("Projects", "https://claude.ai/messages/example", emoji = "\uD83D\uDE80"),
+                ChannelChip("R", "https://claude.ai/messages/example"),
+                ChannelChip("Work", "https://claude.ai/messages/example"),
+            ),
+        )
+        draw("icons", mixedIcons, 300, 480, "Claude weekly", "\uD83D\uDE80", "R", "Work")
+    }
+    @Test fun drawTwelveChannels() {
+        val twelve = channels.copy(channels = List(12) { ChannelChip("${'A' + it}", "https://claude.ai/messages/example") })
+        draw("twelve-channels", twelve, 300, 480, "A", "J", "K", "L")
+    }
+    @Test fun drawWithCredits() {
+        val credits = rows("claude_api", null, ServiceMeter("Claude API credit", "$152 left", 24, null))
+        val more = rows("openai_api", null, ServiceMeter("ChatGPT API credit", "13%", 13, ResetTime("20d")))
+        draw(
+            "credits", full.copy(showClaude = false, services = full.services + credits + more), 370, 480,
+            "Claude API credit", "$152 left", "ChatGPT API credit", "13%",
+        )
+    }
     @Test fun drawPhoneWidth() =
-        draw("phone-width", full, 300, 480, "Claude · Fable", "Resets in 4d · ", "75%", "12d · ", "84,200 left")
+        draw("phone-width", full, 300, 480, "Claude weekly", "Resets in 4d · ", "58%", "Resets in 12d · ", "16%")
     @Test fun drawChannels() =
-        draw("channels", channels, 370, 480, "Claude weekly · Fable", "ElevenLabs credits", "Home", "Budget")
-    @Test fun drawChannelsSmall() = draw("channels-small", channels, 370, 220, "Claude weekly · All models", "Home")
-    @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude · All models", "58%", "ElevenLabs credits")
+        draw("channels", channels, 370, 480, "Claude · Fable", "ElevenLabs credits", "Home", "Budget")
+    @Test fun drawChannelsSmall() = draw("channels-small", channels, 370, 220, "Claude · All models", "Home")
+    @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude", "58%", "ElevenLabs credits")
     @Test fun drawShort() = draw("short", full, 370, 200, "Claude 5-hour", "31%")
     @Test fun drawNotConnected() =
-        draw("not-connected", notConnected, 370, 380, "Claude weekly · Fable", "Manus", "Tap to connect")
+        draw("not-connected", notConnected, 370, 380, "Claude weekly", "Manus", "Tap to connect")
     @Test fun drawWithoutClaude() = draw("without-claude", mixed, 370, 340, "Claude", "Tap to sign in", "ChatGPT weekly")
     @Test fun drawTiny() = draw("tiny", full, 80, 80, "Week", "58%")
     @Test @Config(sdk = [34], qualifiers = "+night") fun drawNight() =

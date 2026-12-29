@@ -22,11 +22,21 @@ interface UsageService {
     /** Opened when a row of this service is tapped. */
     val usageUrl: String
     val connect: Connect
+    /** Its rows show credits, which the user can switch between a number and the percent left. */
+    val showsCredits: Boolean get() = false
+    /** Smallest time between two background fetches, for a source that is slow to read. */
+    val refreshEveryMs: Long get() = 0L
+    /** Pages the user may need, each with its button text; opened in the browser. */
+    val links: List<Pair<String, String>> get() = emptyList()
 
     fun isConnected(storage: Storage): Boolean
     fun disconnect(context: Context)
     /** [Services.refresh] runs this off the main thread; switch to it only for a WebView. */
     suspend fun fetch(context: Context, storage: Storage): ServiceResult
+
+    /** On the widget unless the user chose otherwise. */
+    fun shownByDefault(storage: Storage): Boolean = true
+    fun isShown(storage: Storage): Boolean = storage.shownChoice(id) ?: shownByDefault(storage)
 }
 
 sealed interface Connect {
@@ -34,16 +44,21 @@ sealed interface Connect {
     data class ApiKey(val hint: String, val keyPageUrl: String) : Connect
     /** The user signs in on the service's own page inside the app. */
     data class WebLogin(val hint: String) : Connect
+    /** The user signs in at [url] inside the app and says when that is done. */
+    data class WebPage(val hint: String, val url: String) : Connect
 }
 
 object Services {
-    val ALL: List<UsageService> = listOf(ChatGptService, ManusService, ElevenLabsService)
+    val ALL: List<UsageService> = listOf(
+        ChatGptService, ManusService, ElevenLabsService, ClaudeApiCredit, ChatGptApiCredit,
+    )
 
     fun byId(id: String): UsageService? = ALL.firstOrNull { it.id == id }
 
     /** Fetches one service and stores the outcome. */
     suspend fun refresh(context: Context, service: UsageService): ServiceResult {
         val storage = Storage.get(context)
+        storage.setServiceTriedAt(service.id, System.currentTimeMillis())
         val result = try {
             withContext(Dispatchers.IO) { service.fetch(context, storage) }
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -66,7 +81,8 @@ object Services {
     /** Fetches every connected service side by side; one failing never holds up another. */
     suspend fun refreshConnected(context: Context): Map<UsageService, ServiceResult> = coroutineScope {
         val storage = Storage.get(context)
-        ALL.filter { it.isConnected(storage) }
+        val now = System.currentTimeMillis()
+        ALL.filter { it.isConnected(storage) && now - storage.serviceTriedAt(it.id) >= it.refreshEveryMs }
             .map { s -> async { s to refresh(context, s) } }
             .awaitAll()
             .toMap()
@@ -75,6 +91,7 @@ object Services {
 
 /** Shared behaviour of the services that take a pasted key. */
 abstract class ApiKeyService : UsageService {
+    override val showsCredits = true
     override fun isConnected(storage: Storage) = !storage.serviceSecret(id).isNullOrBlank()
     override fun disconnect(context: Context) = Storage.get(context).clearService(id)
 }

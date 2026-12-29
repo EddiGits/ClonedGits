@@ -8,23 +8,36 @@ object ServiceParsers {
 
     // ---- ElevenLabs: GET https://api.elevenlabs.io/v1/user/subscription ----
 
+    /**
+     * The plan's own credits for one month. The limit ElevenLabs reports also holds the unused
+     * credits of earlier months, which carry over anyway, so the widget counts only up to this.
+     */
+    const val ELEVENLABS_MONTH = 2_000_000.0
+
     fun elevenLabs(body: String, now: Long): ServiceSnapshot {
         val o = JSONObject(body)
         val used = o.number("character_count") ?: throw IllegalArgumentException("no character_count")
         val limit = o.number("character_limit") ?: throw IllegalArgumentException("no character_limit")
-        val left = (limit - used).coerceAtLeast(0.0)
+        val month = minOf(limit, ELEVENLABS_MONTH)
+        val reset = seconds(o.number("next_character_count_reset_unix"))
         return ServiceSnapshot(
             meters = listOf(
                 Meter(
                     label = "ElevenLabs credits",
-                    usedPct = percent(used, limit),
-                    value = "${credits(left)} left",
-                    resetsAtEpochMs = seconds(o.number("next_character_count_reset_unix")),
+                    usedPct = percent(used, month),
+                    value = "${short((month - used).coerceAtLeast(0.0))} left",
+                    resetsAtEpochMs = reset,
                 )
             ),
-            detail = "${credits(used)} of ${credits(limit)} credits used" +
+            detail = "${credits(used)} of this month's ${credits(month)} used" +
                 (o.text("tier")?.let { " · ${it.replace('_', ' ')} plan" } ?: ""),
             fetchedAtEpochMs = now,
+            whole = if (limit <= month) null else Meter(
+                label = "With carried-over credits",
+                usedPct = percent(used, limit),
+                value = "${credits((limit - used).coerceAtLeast(0.0))} left of ${credits(limit)}",
+                resetsAtEpochMs = reset,
+            ),
         )
     }
 
@@ -59,7 +72,7 @@ object ServiceParsers {
                     label = "Manus credits",
                     // Only a monthly quota gives the bar something to be a share of.
                     usedPct = if (monthly > 0) percent(monthly - periodic, monthly) else null,
-                    value = "${credits(total)} left",
+                    value = "${short(total)} left",
                     // An ended plan can report a past date, so only future times count.
                     resetsAtEpochMs = listOf(periodEnd, nextRefresh).firstOrNull { it > now } ?: 0L,
                 )
@@ -138,6 +151,24 @@ object ServiceParsers {
     // ---- helpers ----
 
     fun credits(v: Double): String = String.format(Locale.US, "%,d", Math.round(v))
+
+    /**
+     * Short form for the widget: 950, 2.8k, 16k, 1.6M. Cut off rather than rounded up, so it
+     * never promises more than is there.
+     */
+    fun short(v: Double): String {
+        val n = Math.round(v)
+        fun oneDecimal(unit: Long, mark: String): String {
+            val tenths = n / (unit / 10)
+            return if (tenths % 10 == 0L) "${tenths / 10}$mark" else "${tenths / 10}.${tenths % 10}$mark"
+        }
+        return when {
+            n >= 1_000_000 -> oneDecimal(1_000_000, "M")
+            n >= 10_000 -> "${n / 1000}k"
+            n >= 1_000 -> oneDecimal(1_000, "k")
+            else -> "$n"
+        }
+    }
 
     private fun percent(part: Double, whole: Double): Float =
         if (whole <= 0) 100f else (part / whole * 100).coerceIn(0.0, 100.0).toFloat()

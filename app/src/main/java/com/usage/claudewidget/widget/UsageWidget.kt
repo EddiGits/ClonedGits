@@ -2,6 +2,7 @@ package com.usage.claudewidget.widget
 
 import android.content.Context
 import android.text.format.DateUtils
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
@@ -11,10 +12,13 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import com.usage.claudewidget.data.AuthState
+import com.usage.claudewidget.data.ChannelImages
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.data.UsageSnapshot
 import com.usage.claudewidget.services.Services
 import java.text.DateFormat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlin.math.roundToInt
 
 class UsageWidget : GlanceAppWidget() {
@@ -28,6 +32,9 @@ class UsageWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
+            // Read here, so that a change shows at once while the widget's session is still open;
+            // Glance alone would keep the content it drew when that session started.
+            changes.collectAsState().value
             GlanceTheme {
                 UsageWidgetContent(readState(context))
             }
@@ -37,7 +44,9 @@ class UsageWidget : GlanceAppWidget() {
     private fun readState(context: Context): WidgetState {
         val s = Storage.get(context)
         val now = System.currentTimeMillis()
-        val services = Services.ALL.map { service ->
+        val claude = s.shownChoice(CLAUDE) ?: true
+        val shown = Services.ALL.filter { it.isShown(s) }
+        val services = shown.map { service ->
             val snap = s.serviceSnapshot(service.id)
             ServiceRows(
                 title = service.title,
@@ -46,34 +55,37 @@ class UsageWidget : GlanceAppWidget() {
                 message = when {
                     !service.isConnected(s) -> "Tap to connect"
                     s.serviceNeedsAuth(service.id) -> "Tap to reconnect"
+                    snap == null && s.serviceTriedAt(service.id) > 0L -> "No figure yet"
                     snap == null -> "Waiting for first update"
                     else -> null
                 },
                 meters = snap?.meters.orEmpty().map {
                     ServiceMeter(
                         label = it.label,
-                        value = it.value ?: "${(it.usedPct ?: 0f).roundToInt()}%",
+                        value = it.figure(preferNumber = s.showsNumber(service.id)),
                         barPct = it.usedPct?.roundToInt(),
                         resets = TimeFmt.resetTime(it.resetsAtEpochMs, now, TimeFmt.isShortLimit(it.label)),
                     )
                 },
-                oldAsOf = snap?.fetchedAtEpochMs?.takeIf { service.isConnected(s) && TimeFmt.isStale(it, now) }
+                oldAsOf = snap?.fetchedAtEpochMs?.takeIf { service.isConnected(s) && TimeFmt.isStale(it, now, service.refreshEveryMs) }
                     ?.let { clock(it, now) },
             )
         }
         // The oldest figure on show, so the time never claims more than is true.
         val updatedAt = (
-            listOf(if (s.isLoggedIn) s.fetchedAt else 0L) +
-                Services.ALL.filter { it.isConnected(s) }
+            listOf(if (claude && s.isLoggedIn) s.fetchedAt else 0L) +
+                shown.filter { it.isConnected(s) && it.refreshEveryMs == 0L }
                     .map { s.serviceSnapshot(it.id)?.fetchedAtEpochMs ?: 0L }
             ).filter { it > 0L }.minOrNull()
         return WidgetState(
             updated = updatedAt?.let { clock(it, now) },
             claudeOldAsOf = s.fetchedAt.takeIf { it > 0L && TimeFmt.isStale(it, now) }?.let { clock(it, now) },
             bottomBar = s.bottomBar,
-            channels = s.channels,
+            channels = chips(context, s),
+            claudeExpanded = s.claudeExpanded,
             services = services,
-            anyService = Services.ALL.any { it.isConnected(s) },
+            anyService = shown.any { it.isConnected(s) } || !claude,
+            showClaude = claude,
             needsLogin = !s.isLoggedIn || s.authState == AuthState.NEEDS_LOGIN,
             hasData = s.hasSnapshot,
             fiveHourPct = s.fiveHourUtil
@@ -88,8 +100,21 @@ class UsageWidget : GlanceAppWidget() {
                     resets = TimeFmt.resetTime(it.window.resetsAtEpochMs, now),
                 )
             },
-            stale = (s.isLoggedIn && TimeFmt.isStale(s.fetchedAt, now)) || services.any { it.oldAsOf != null },
+            stale = (claude && s.isLoggedIn && TimeFmt.isStale(s.fetchedAt, now)) || services.any { it.oldAsOf != null },
         )
+    }
+
+    private fun chips(context: Context, s: Storage): List<ChannelChip> {
+        val icons = s.channelIcons
+        return s.channels.map {
+            val icon = icons[it.url]
+            ChannelChip(
+                name = it.name,
+                url = it.url,
+                emoji = icon.takeUnless(ChannelImages::isImage),
+                image = ChannelImages.load(context, icon),
+            )
+        }
     }
 
     /** "6:32 PM", or the date once it's another day. */
@@ -102,6 +127,14 @@ class UsageWidget : GlanceAppWidget() {
         // Taller: room to keep more channel rows in view.
         private val FULL_HEIGHTS = listOf(110, 170, 260, 360)
 
-        suspend fun updateAll(context: Context) = UsageWidget().updateAll(context)
+        /** Key of Claude's own rows among the choices of what to show. */
+        const val CLAUDE = "claude"
+
+        private val changes = MutableStateFlow(0)
+
+        suspend fun updateAll(context: Context) {
+            changes.update { it + 1 }
+            UsageWidget().updateAll(context)
+        }
     }
 }

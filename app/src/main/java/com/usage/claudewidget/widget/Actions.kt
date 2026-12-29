@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
+import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.work.RefreshScheduler
 
 /** Tap action when the widget is healthy: kick off an immediate refresh. */
@@ -16,6 +17,19 @@ class RefreshAction : ActionCallback {
         parameters: ActionParameters,
     ) {
         RefreshScheduler.refreshNow(context)
+    }
+}
+
+/** The arrow on Claude's weekly row: open or close All models and Fable. */
+class ToggleClaudeAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters,
+    ) {
+        val storage = Storage.get(context)
+        storage.claudeExpanded = !storage.claudeExpanded
+        UsageWidget.updateAll(context)
     }
 }
 

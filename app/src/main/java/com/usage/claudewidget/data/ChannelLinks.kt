@@ -1,6 +1,7 @@
 package com.usage.claudewidget.data
 
 import org.json.JSONArray
+import java.text.BreakIterator
 
 /** A Claude Duet channel the widget opens with one tap. */
 data class ChannelLink(val name: String, val url: String)
@@ -27,7 +28,7 @@ object ChannelLinks {
                 line.substring(0, it.range.first).replace(LIST_MARK, "").trim(*EDGES)
             }.orEmpty()
             if (address == null || name.isEmpty() || links.size == max) bad += i + 1
-            else links += ChannelLink(name.take(40), address.value)
+            else links += ChannelLink(cleanName(name), address.value)
         }
         return Parsed(links, bad)
     }
@@ -36,37 +37,57 @@ object ChannelLinks {
     fun fromPage(pairs: JSONArray): List<ChannelLink> = (0 until pairs.length()).mapNotNull { i ->
         val pair = pairs.optJSONArray(i) ?: return@mapNotNull null
         val id = pair.optString(0)
-        // One line without the separator, so the name survives the "Name | address" form.
-        val name = pair.optString(1).replace(Regex("""[|\s]+"""), " ").trim(*EDGES).take(40)
+        val name = cleanName(pair.optString(1))
         if (!CHANNEL_ID.matches(id) || name.isEmpty()) null
         else ChannelLink(name, "https://claude.ai/messages/$id")
     }.distinctBy { it.url }
 
-    /** Everything to offer: what's on the widget now, then what else was found. */
-    fun offer(saved: List<ChannelLink>, found: List<ChannelLink>): List<ChannelLink> =
-        (saved + found).distinctBy { it.url }
+    /**
+     * Everything to offer: what's on the widget now, then what else is known. The first name wins,
+     * so one the user gave stays.
+     */
+    fun offer(vararg lists: List<ChannelLink>): List<ChannelLink> =
+        lists.asList().flatten().distinctBy { it.url }
+
+    /** A name as it is kept: one line without the separator of the "Name | address" form; empty when nothing is left of it. */
+    fun cleanName(name: String): String =
+        name.replace(Regex("""[|\s]+"""), " ").trim(*EDGES).let { clean -> letters(clean).take(40).joinToString("") }
 
     fun format(links: List<ChannelLink>): String = links.joinToString("\n") { "${it.name} | ${it.url}" }
 
-    /** Fills rows of [width] with chips in order; widths are estimates, as a widget can't measure text. */
-    fun rows(links: List<ChannelLink>, width: Float): List<List<ChannelLink>> {
-        val rows = mutableListOf<MutableList<ChannelLink>>()
+    /** Width of each of [count] equal buttons, with its gap, beside the plus button. */
+    fun cellWidth(width: Float, count: Int): Float = (width - PLUS_DP) / count.coerceAtLeast(1)
+
+    /** Cuts a name to what a button of [width] holds; an estimate, as a widget can't measure text. */
+    fun fit(name: String, width: Float): String {
+        val letters = letters(name)
+        fun size(s: String) = if (s.length == 1 && s[0].code < 0x250) CHAR_DP else WIDE_CHAR_DP
+        val room = width - GAP_DP - 2 * PADDING_DP
+        if (letters.sumOf { size(it).toDouble() } <= room) return name
         var used = 0f
-        links.forEach { link ->
-            val w = link.name.length * CHAR_DP + CHIP_PADDING_DP * 2
-            if (rows.isEmpty() || used + CHIP_GAP_DP + w > width) {
-                rows += mutableListOf(link)
-                used = w
-            } else {
-                rows.last() += link
-                used += CHIP_GAP_DP + w
-            }
-        }
-        return rows
+        val kept = letters.takeWhile { used += size(it); used <= room - CHAR_DP }
+        // Too narrow for even two letters and a mark: the first letter says more.
+        return if (kept.size < 2) letters.first() else kept.joinToString("").trimEnd() + "…"
     }
 
-    const val CHIP_PADDING_DP = 9f
-    const val CHIP_GAP_DP = 6f
-    private const val CHAR_DP = 6.4f // average at 12sp
+    /** What the eye sees as single characters: an emoji can be several in a String. */
+    fun letters(text: String): List<String> {
+        val it = BreakIterator.getCharacterInstance().apply { setText(text) }
+        val out = mutableListOf<String>()
+        var from = it.first()
+        var to = it.next()
+        while (to != BreakIterator.DONE) {
+            out += text.substring(from, to)
+            from = to
+            to = it.next()
+        }
+        return out
+    }
+
+    const val PLUS_DP = 30f
+    const val GAP_DP = 6f
+    private const val PADDING_DP = 3f
+    private const val CHAR_DP = 6.8f // average at 12sp
+    private const val WIDE_CHAR_DP = 15f
     private val EDGES = charArrayOf(' ', '\t', '|', ',', ';', ':', '=', '-', '[', ']', '(', ')', '<', '>', '"', '\u00A0')
 }

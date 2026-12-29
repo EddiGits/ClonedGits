@@ -73,12 +73,51 @@ class Storage private constructor(
         set(v) = secure.edit().putString("channels_found", ChannelLinks.format(v))
             .putLong("channels_found_at", System.currentTimeMillis()).apply()
 
+    /** Names the user gave channels, kept also for the ones that are switched off. */
+    var knownChannels: List<ChannelLink>
+        get() = ChannelLinks.parse(secure.getString("channels_known", null).orEmpty(), Int.MAX_VALUE).links
+        set(v) = secure.edit().putString("channels_known", ChannelLinks.format(v)).apply()
+
+    /** Icon of each channel by its address: an emoji, or a picture kept by [ChannelImages]. */
+    var channelIcons: Map<String, String>
+        get() = try {
+            val o = JSONObject(secure.getString("channel_icons", null) ?: "{}")
+            o.keys().asSequence().associateWith { o.getString(it) }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+        set(v) = secure.edit().putString("channel_icons", JSONObject(v).toString()).apply()
+
     val foundChannelsAt: Long get() = secure.getLong("channels_found_at", 0L)
 
     /** The icon bar at the bottom of the widget. */
     var bottomBar: Boolean
         get() = snapshot.getBoolean("bottom_bar", true)
         set(v) = snapshot.edit().putBoolean("bottom_bar", v).apply()
+
+    /** Claude's weekly row opened into All models and Fable. */
+    var claudeExpanded: Boolean
+        get() = snapshot.getBoolean("claude_expanded", false)
+        set(v) = snapshot.edit().putBoolean("claude_expanded", v).apply()
+
+    /** Whether a credits service shows the number left instead of the percent used. */
+    fun showsNumber(id: String): Boolean = snapshot.getBoolean("number_$id", false)
+
+    fun setShowsNumber(id: String, value: Boolean) =
+        snapshot.edit().putBoolean("number_$id", value).apply()
+
+    /** The user's choice of what the widget shows; null while there is none. */
+    fun shownChoice(id: String): Boolean? =
+        if (snapshot.contains("show_$id")) snapshot.getBoolean("show_$id", true) else null
+
+    fun setShown(id: String, value: Boolean) =
+        snapshot.edit().putBoolean("show_$id", value).apply()
+
+    /** When a service was last asked, whether or not it answered. */
+    fun serviceTriedAt(id: String): Long = snapshot.getLong("svc_${id}_tried", 0L)
+
+    fun setServiceTriedAt(id: String, at: Long) =
+        snapshot.edit().putLong("svc_${id}_tried", at).apply()
 
     // ---- usage snapshot (plain, read by the widget) ----
     var fiveHourUtil: Float

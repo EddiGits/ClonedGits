@@ -38,9 +38,9 @@ object TimeFmt {
     /** Whether a row's name, e.g. "ChatGPT 5-hour", is that of a limit that lasts a day at most. */
     fun isShortLimit(label: String): Boolean = label.endsWith("-hour") || label.endsWith("daily")
 
-    /** Snapshot is considered stale once older than ~2 refresh cycles. */
-    fun isStale(fetchedAt: Long, now: Long = System.currentTimeMillis()): Boolean {
+    /** Stale once older than ~2 refresh cycles, on top of a slower source's own interval. */
+    fun isStale(fetchedAt: Long, now: Long = System.currentTimeMillis(), everyMs: Long = 0L): Boolean {
         if (fetchedAt <= 0L) return true
-        return now - fetchedAt > 31 * 60 * 1000L // > 31 min
+        return now - fetchedAt > everyMs + 31 * 60 * 1000L // > 31 min
     }
 }

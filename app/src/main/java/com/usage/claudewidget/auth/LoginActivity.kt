@@ -31,7 +31,9 @@ import com.usage.claudewidget.data.AuthState
 import com.usage.claudewidget.data.Const
 import com.usage.claudewidget.data.CookieHarvester
 import com.usage.claudewidget.data.Storage
+import com.usage.claudewidget.services.ApiCredit
 import com.usage.claudewidget.services.ChatGptService
+import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.widget.UsageWidget
 import com.usage.claudewidget.work.RefreshScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -63,7 +65,12 @@ class LoginActivity : Activity() {
     private val storage by lazy { Storage.get(this) }
     private var captured = false
     private val chatGpt by lazy { intent.getBooleanExtra(EXTRA_CHATGPT, false) }
-    private val loginUrl get() = if (chatGpt) ChatGptService.LOGIN_URL else Const.LOGIN_URL
+    private val credit by lazy { intent.getStringExtra(EXTRA_SERVICE)?.let(Services::byId) as? ApiCredit }
+    private val loginUrl get() = when {
+        credit != null -> credit!!.usageUrl
+        chatGpt -> ChatGptService.LOGIN_URL
+        else -> Const.LOGIN_URL
+    }
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -87,6 +94,7 @@ class LoginActivity : Activity() {
 
     /** A session the service already refused would otherwise count as a fresh sign-in. */
     private fun forgetRefusedSession() {
+        if (credit != null) return
         if (chatGpt) {
             if (storage.serviceNeedsAuth(ChatGptService.id)) ChatGptService.clearCookies()
         } else if (storage.authState == AuthState.NEEDS_LOGIN) {
@@ -114,6 +122,10 @@ class LoginActivity : Activity() {
             setPadding(pad, 0, 0, 0)
             addView(address, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(reload)
+            if (credit != null) addView(Button(this@LoginActivity).apply {
+                text = "Done"
+                setOnClickListener { finishCredit() }
+            })
         }
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
 
@@ -294,7 +306,20 @@ class LoginActivity : Activity() {
     // ---- result ----
 
     private fun checkSignedIn() {
-        if (chatGpt) finishIfChatGptSignedIn() else tryCapture()
+        when {
+            // Nothing on these pages tells a finished sign-in for sure, so the user says so.
+            credit != null -> Unit
+            chatGpt -> finishIfChatGptSignedIn()
+            else -> tryCapture()
+        }
+    }
+
+    private fun finishCredit() {
+        captured = true
+        CookieManager.getInstance().flush()
+        credit?.setConnected(storage)
+        setResult(Activity.RESULT_OK)
+        finish()
     }
 
     private fun finishIfChatGptSignedIn() {
@@ -337,6 +362,8 @@ class LoginActivity : Activity() {
 
     companion object {
         const val EXTRA_CHATGPT = "chatgpt"
+        /** Id of an [ApiCredit]: opens its billing page, and the user presses Done once it shows. */
+        const val EXTRA_SERVICE = "service"
         private const val POLL_MS = 1_000L
         private const val BLANK_MS = 12_000L
         private const val SOMETHING_VISIBLE =

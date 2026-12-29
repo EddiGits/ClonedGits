@@ -70,16 +70,24 @@ ChatGPT, Manus and ElevenLabs sit under the Claude rows. Connect each one in the
 
 ChatGPT publishes no counter for ordinary quick chat messages, so the widget can't show one. Keys and tokens are stored encrypted, like the Claude session, and are sent only to the service they belong to.
 
+### Credits
+
+- Manus and ElevenLabs show the percent used, or the number left in short form (`16k`, `1.6M`); switch each in the app. Manus's percent is of its monthly credits, so add-on and free credits only show in the number.
+- ElevenLabs counts against 2 million credits a month (or the plan's own limit if that is smaller). Credits carried over from earlier months show in the app under **All credits**.
+- **Claude API credit** and **ChatGPT API credit** are the monthly API credits of a paid plan. Neither company offers a balance to an API key, so the app opens the billing page in its own signed-in WebView, every three hours at most, and reads the balance that page loads. This is undocumented. When it doesn't recognise a balance it says so and shows no figure.
+
 ## 💬 Channel buttons
 
-The app can look up your Claude Duet channels: it opens `claude.ai/messages` in its own signed-in WebView and reads the channel names and links from the page. Tick the ones you want and save; each becomes a button near the bottom of the widget. This is undocumented and may stop working. You can always paste them instead, one to a line, as `Name | https://claude.ai/messages/…`. The list is stored only on the phone. Short names keep the buttons on one or two rows.
+The app can look up your Claude Duet channels: it opens `claude.ai/messages` in its own signed-in WebView and reads the channel names and links from the page. This is undocumented and may stop working; you can always paste them, one to a line, as `Name | https://claude.ai/messages/…`.
 
-## 🎨 Bars and bottom bar
+Tick the channels you want. **Edit** gives one its own name, which can be a single letter or an emoji, or an icon: a ready-made one or your own picture, cropped round. All channels share one row on the widget, and the plus at its end opens this list. Names, icons and pictures are stored only on the phone.
 
-- A bar keeps its service's color up to 75% used, then turns yellow, and red from 90%.
-- A reset time turns green in its last day, when it also starts to count in hours. For a limit of a few hours, that's its last hour.
-- Claude shows two weekly rows: all models, and Fable. A 5-hour row appears only for plans that have that limit.
-- The bottom bar holds the shortcuts, the button that opens the app and the time of the last update. Turn it off in the app to save space; tapping a usage row then opens the app.
+## 🎨 On the widget
+
+- **Show on the widget** in the app picks which services have rows.
+- Claude has one weekly row. Its arrow opens separate rows for all models and Fable. A 5-hour row appears only for plans that have that limit.
+- A bar keeps its service's color up to 75% used, then turns yellow, and red from 90%. A reset time turns green in its last day (its last hour for a limit of a few hours).
+- The four shortcut buttons can be turned off. The slim last line always shows the last check and the settings icon.
 - Figures that are too old say when they are from, in amber.
 
 ## 🧩 Adding a service

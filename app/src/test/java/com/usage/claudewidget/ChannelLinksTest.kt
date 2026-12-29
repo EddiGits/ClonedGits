@@ -36,15 +36,36 @@ class ChannelLinksTest {
         assertEquals(links, ChannelLinks.parse(ChannelLinks.format(links)).links)
     }
 
-    @Test fun wrapsIntoRowsInOrder() {
-        val links = listOf("Home", "Projects", "Research", "Website", "Budget").map { ChannelLink(it, a) }
-        val rows = ChannelLinks.rows(links, 316f)
-        assertEquals(links, rows.flatten())
-        assertEquals(2, rows.size)
-        assertEquals(listOf(5), ChannelLinks.rows(List(5) { ChannelLink("Go", a) }, 316f).map { it.size })
-        assertTrue(ChannelLinks.rows(emptyList(), 316f).isEmpty())
-        // A name wider than the widget still gets its own row.
-        assertEquals(2, ChannelLinks.rows(List(2) { ChannelLink("x".repeat(40), a) }, 100f).size)
+    @Test fun namesFitTheirButton() {
+        // Five channels on a phone, then twelve on a narrow widget.
+        val phone = ChannelLinks.cellWidth(268f, 5)
+        assertEquals("Home", ChannelLinks.fit("Home", phone))
+        assertEquals("Proj…", ChannelLinks.fit("Projects", phone))
+        assertEquals("P", ChannelLinks.fit("Projects", ChannelLinks.cellWidth(148f, 12)))
+        assertEquals("Projects", ChannelLinks.fit("Projects", ChannelLinks.cellWidth(268f, 2)))
+        assertEquals("🏠", ChannelLinks.fit("🏠", 12f))
+        assertEquals("H", ChannelLinks.fit("H", 12f))
+    }
+
+    @Test fun lettersKeepEmojiWhole() {
+        assertEquals(listOf("🏠"), ChannelLinks.letters("🏠"))
+        assertEquals(listOf("a", "❤️"), ChannelLinks.letters("a❤️"))
+        assertEquals("🏠".repeat(40), ChannelLinks.cleanName("🏠".repeat(50)))
+        assertEquals("", ChannelLinks.cleanName(" | "))
+        assertEquals("a b", ChannelLinks.cleanName("a|b\n"))
+    }
+
+    @Test fun emojiNamesSurviveStorage() {
+        val links = listOf(ChannelLink("🏠", a), ChannelLink("P", b))
+        assertEquals(links, ChannelLinks.parse(ChannelLinks.format(links)).links)
+    }
+
+    @Test fun namesOfSwitchedOffChannelsStay() {
+        val found = listOf(ChannelLink("long name", a), ChannelLink("other", b))
+        assertEquals(
+            listOf(ChannelLink("other", b), ChannelLink("H", a)),
+            ChannelLinks.offer(listOf(ChannelLink("other", b)), listOf(ChannelLink("H", a)), found),
+        )
     }
 
     @Test fun readsWhatThePageShowed() {

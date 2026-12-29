@@ -36,9 +36,9 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.glance.LocalContext
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import com.usage.claudewidget.R
-import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.ui.MainActivity
 
@@ -54,14 +54,25 @@ data class WidgetState(
     val extras: List<ExtraMeter>,
     val stale: Boolean,
     val services: List<ServiceRows> = emptyList(),
-    /** At least one of [services] is connected, so there's more to show than Claude. */
+    /** There's more to show than Claude: another service is connected, or Claude is switched off. */
     val anyService: Boolean = false,
-    val channels: List<ChannelLink> = emptyList(),
+    val channels: List<ChannelChip> = emptyList(),
+    /** Claude's weekly row is open: All models and Fable each have a row. */
+    val claudeExpanded: Boolean = false,
+    val showClaude: Boolean = true,
     /** When the figures were fetched, ready to show; null before the first fetch. */
     val updated: String? = null,
     /** Like [ServiceRows.oldAsOf], for Claude's rows. */
     val claudeOldAsOf: String? = null,
     val bottomBar: Boolean = true,
+)
+
+/** One channel button. An [image] or [emoji] takes the place of the name. */
+data class ChannelChip(
+    val name: String,
+    val url: String,
+    val emoji: String? = null,
+    val image: Bitmap? = null,
 )
 
 /** One other service (ChatGPT, Manus, ...): its rows, or a [message] in their place. */
@@ -93,6 +104,8 @@ private val EDGE = 16.dp
 private val COMPACT_MAX_WIDTH = 130.dp
 private val WIDE_MIN_WIDTH = 280.dp
 private val FULL_TEXT_MIN_WIDTH = 340.dp
+private val CHANNEL_HEIGHT = ChannelLinks.PLUS_DP.dp
+private const val GLANCE_CHILDREN = 10
 
 /**
  * Shortcut chips at the bottom of the Full layout.
@@ -129,7 +142,7 @@ fun UsageWidgetContent(state: WidgetState, scrolls: Boolean = true) {
     val context = LocalContext.current
 
     // Without a Claude sign-in, the Full layout still has the other services to show.
-    val signInOnly = state.needsLogin && (compact || !state.anyService)
+    val signInOnly = state.showClaude && state.needsLogin && (compact || !state.anyService)
 
     val tap = if (signInOnly) {
         actionStartActivity(Intent(context, MainActivity::class.java))
@@ -148,7 +161,7 @@ fun UsageWidgetContent(state: WidgetState, scrolls: Boolean = true) {
         when {
             signInOnly -> SignInPrompt(compact)
             !state.hasData && !state.anyService -> Loading(compact)
-            compact -> if (state.hasData) CompactLayout(state) else Loading(compact)
+            compact -> if (state.hasData || !state.showClaude) CompactLayout(state) else Loading(compact)
             else -> FullLayout(state, size.width, size.height, scrolls)
         }
         // In the Full layout each row with old figures says so itself.
@@ -158,19 +171,16 @@ fun UsageWidgetContent(state: WidgetState, scrolls: Boolean = true) {
 
 @Composable
 private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) {
-    val channelRows = ChannelLinks.rows(s.channels, width.value - EDGE.value * 2)
-    // Rows that don't fit above the buttons go to the end of the list, so none is lost.
-    val pinned = when {
-        height >= 360.dp -> 3
-        height >= 260.dp -> 2
-        height >= 170.dp -> 1
-        else -> 0
-    }
+    // On a short widget the channels go to the end of the list, so the figures keep their room.
+    val pinned = height >= 170.dp
+    val inner = width - EDGE * 2
     val refresh = actionRunCallback<RefreshAction>()
     val openApp = actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))
     Column(modifier = GlanceModifier.fillMaxSize()) {
-        val rows = usageRows(s, width, refresh, openApp) +
-            channelRows.drop(pinned).map { row -> @Composable { ChannelListItem(row) } }
+        val rows = buildList {
+            addAll(usageRows(s, width, refresh, openApp))
+            if (s.channels.isNotEmpty() && !pinned) add { ChannelRow(s.channels, inner) }
+        }
         if (scrolls) {
             // A list, so a small widget scrolls instead of cutting services off.
             LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
@@ -181,14 +191,15 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
                 rows.forEach { row -> row() }
             }
         }
-        // Padding, not spacers: Glance drops everything after a column's tenth child.
-        channelRows.take(pinned).forEach {
-            Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp)) { ChannelRow(it) }
+        if (s.channels.isNotEmpty() && pinned) {
+            Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp)) { ChannelRow(s.channels, inner) }
         }
         if (s.bottomBar) {
             Spacer(GlanceModifier.height(8.dp))
-            BottomBar(s.updated.takeIf { width >= WIDE_MIN_WIDTH }, openApp)
+            BottomBar()
         }
+        Spacer(GlanceModifier.height(4.dp))
+        Strip(s.updated, openApp)
     }
 }
 
@@ -199,33 +210,43 @@ private fun usageRows(
     refresh: Action,
     openApp: Action,
 ): List<@Composable () -> Unit> = buildList {
-    // Without the bottom bar's gear, the rows are the way into the app.
-    fun tap(own: Action) = if (s.bottomBar) own else openApp
     when {
+        !s.showClaude -> if (s.services.isEmpty()) {
+            add { ListRow(openApp) { MessageRow("AI Usage", "Tap to choose what to show") } }
+        }
         s.needsLogin -> add { ListRow(openApp) { MessageRow("Claude", "Tap to sign in") } }
-        !s.hasData -> add { ListRow(tap(refresh)) { MessageRow("Claude", "Waiting for first update") } }
+        !s.hasData -> add { ListRow(refresh) { MessageRow("Claude", "Waiting for first update") } }
         else -> {
-            val weekly = if (width >= FULL_TEXT_MIN_WIDTH) "Claude weekly" else "Claude"
+            // Tapping a row opens Claude's usage page, except on the arrow and the name beside it.
+            val usagePage = actionRunCallback<OpenClaudeUsageAction>()
+            val open = s.claudeExpanded && s.extras.isNotEmpty()
+            val claude = if (width >= FULL_TEXT_MIN_WIDTH) "Claude · " else ""
             s.fiveHourPct?.let { pct ->
                 add {
-                    ListRow(tap(refresh)) {
+                    ListRow(refresh) {
                         MeterRow("Claude 5-hour", "$pct%", pct, s.fiveHourResets, s.claudeOldAsOf, width)
                     }
                 }
             }
             add {
-                ListRow(tap(refresh)) {
+                ListRow(usagePage) {
                     MeterRow(
-                        "$weekly · All models", "${s.sevenDayPct}%", s.sevenDayPct, s.sevenDayResets,
-                        s.claudeOldAsOf, width,
+                        when {
+                            open -> "${claude}All models"
+                            width >= WIDE_MIN_WIDTH -> "Claude weekly"
+                            else -> "Claude"
+                        },
+                        "${s.sevenDayPct}%", s.sevenDayPct, s.sevenDayResets, s.claudeOldAsOf, width,
+                        opened = open.takeIf { s.extras.isNotEmpty() },
                     )
                 }
             }
-            // Model rows deep-link to the Claude app's Usage screen.
-            s.extras.forEach { e ->
-                add {
-                    ListRow(tap(actionRunCallback<OpenClaudeUsageAction>())) {
-                        MeterRow("$weekly · ${e.label}", "${e.pct}%", e.pct, e.resets, s.claudeOldAsOf, width)
+            if (open) {
+                s.extras.forEach { e ->
+                    add {
+                        ListRow(usagePage) {
+                            MeterRow("$claude${e.label}", "${e.pct}%", e.pct, e.resets, s.claudeOldAsOf, width)
+                        }
                     }
                 }
             }
@@ -238,10 +259,8 @@ private fun usageRows(
             service.meters.forEach { m ->
                 add {
                     ListRow(
-                        tap(
-                            actionRunCallback<OpenServiceAction>(
-                                actionParametersOf(OpenServiceAction.URL to service.url)
-                            )
+                        actionRunCallback<OpenServiceAction>(
+                            actionParametersOf(OpenServiceAction.URL to service.url)
                         )
                     ) {
                         MeterRow(
@@ -255,36 +274,63 @@ private fun usageRows(
     }
 }
 
+/** Every channel in one row of equal buttons, then the plus that adds more. */
 @Composable
-private fun ChannelListItem(row: List<ChannelLink>) {
-    Box(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 6.dp)) { ChannelRow(row) }
+private fun ChannelRow(channels: List<ChannelChip>, width: Dp) {
+    val cell = ChannelLinks.cellWidth(width.value, channels.size)
+    val add = actionStartActivity(
+        Intent(LocalContext.current, MainActivity::class.java).setAction(MainActivity.ACTION_CHANNELS)
+    )
+    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (channels.size < GLANCE_CHILDREN) {
+            channels.forEach { Box(modifier = GlanceModifier.defaultWeight()) { ChannelButton(it, cell) } }
+        } else {
+            // A Glance row drops everything after its tenth child, so long lists go in two halves.
+            channels.chunked((channels.size + 1) / 2).forEach { half ->
+                Row(modifier = GlanceModifier.defaultWeight()) {
+                    half.forEach { Box(modifier = GlanceModifier.defaultWeight()) { ChannelButton(it, cell) } }
+                }
+            }
+        }
+        Box(
+            modifier = GlanceModifier.size(CHANNEL_HEIGHT).background(barTrack()).cornerRadius(15.dp).clickable(add),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_add),
+                contentDescription = "Add channels",
+                modifier = GlanceModifier.size(18.dp),
+                colorFilter = ColorFilter.tint(strong),
+            )
+        }
+    }
 }
 
-/** Opens channels in the app that handles their address, or else the browser. */
+/** Opens a channel in the app that handles its address, or else the browser. */
 @Composable
-private fun ChannelRow(row: List<ChannelLink>) {
-    // A Glance row holds ten children, so each chip carries its own gap.
-    Row(modifier = GlanceModifier.fillMaxWidth()) {
-        row.forEach { channel ->
-            Box(modifier = GlanceModifier.padding(end = ChannelLinks.CHIP_GAP_DP.dp)) {
-                Box(
-                    modifier = GlanceModifier
-                        .background(barTrack())
-                        .cornerRadius(13.dp)
-                        .padding(horizontal = ChannelLinks.CHIP_PADDING_DP.dp, vertical = 5.dp)
-                        .clickable(
-                            actionStartActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse(channel.url))
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        ),
-                ) {
-                    Text(
-                        channel.name,
-                        style = TextStyle(color = strong, fontSize = 12.sp),
-                        maxLines = 1,
-                    )
-                }
+private fun ChannelButton(channel: ChannelChip, cell: Float) {
+    val open = actionStartActivity(
+        Intent(Intent.ACTION_VIEW, Uri.parse(channel.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+    Box(modifier = GlanceModifier.fillMaxWidth().padding(end = ChannelLinks.GAP_DP.dp)) {
+        val button = GlanceModifier.fillMaxWidth().height(CHANNEL_HEIGHT).clickable(open)
+        if (channel.image != null) {
+            Box(modifier = button, contentAlignment = Alignment.Center) {
+                Image(
+                    provider = ImageProvider(channel.image),
+                    contentDescription = channel.name,
+                    modifier = GlanceModifier.size((cell - ChannelLinks.GAP_DP).coerceIn(14f, 28f).dp),
+                )
+            }
+        } else {
+            val text = ChannelLinks.fit(channel.emoji ?: channel.name, cell)
+            Box(modifier = button.background(barTrack()).cornerRadius(13.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text,
+                    // A letter or an emoji stands in for an icon, so it can be larger.
+                    style = TextStyle(color = strong, fontSize = if (ChannelLinks.letters(text).size == 1) 15.sp else 12.sp),
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -311,9 +357,9 @@ private fun MessageRow(title: String, message: String) {
     }
 }
 
-/** The four shortcuts, the way into the app, and when the figures were last updated. */
+/** The four shortcuts. */
 @Composable
-private fun BottomBar(updated: String?, openApp: Action) {
+private fun BottomBar() {
     Row(
         modifier = GlanceModifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -329,10 +375,32 @@ private fun BottomBar(updated: String?, openApp: Action) {
             }
             BarButton(shortcut.iconRes, shortcut.contentDescription, shortcut.tint, action)
         }
-        BarButton(R.drawable.ic_settings, "Open AI Usage", tint = true, openApp)
-        Spacer(GlanceModifier.defaultWeight())
-        if (updated != null) {
-            Text(updated, style = TextStyle(color = quiet, fontSize = 11.sp), maxLines = 1)
+    }
+}
+
+/** Slim last line, there with or without the bars above it: the last check, and the way into the app. */
+@Composable
+private fun Strip(updated: String?, openApp: Action) {
+    Row(
+        modifier = GlanceModifier.fillMaxWidth().height(22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            updated?.let { "Checked $it" }.orEmpty(),
+            style = TextStyle(color = quiet, fontSize = 11.sp),
+            modifier = GlanceModifier.defaultWeight(),
+            maxLines = 1,
+        )
+        Box(
+            modifier = GlanceModifier.size(width = 40.dp, height = 22.dp).clickable(openApp),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_settings),
+                contentDescription = "Open AI Usage",
+                modifier = GlanceModifier.size(16.dp),
+                colorFilter = ColorFilter.tint(quiet),
+            )
         }
     }
 }
@@ -379,6 +447,8 @@ private fun MeterRow(
     oldAsOf: String?,
     width: Dp,
     barColor: ColorProvider = accent,
+    /** Adds the arrow that opens or closes the row's details; null when it has none. */
+    opened: Boolean? = null,
 ) {
     Column(modifier = GlanceModifier.fillMaxWidth()) {
         Row(
@@ -386,12 +456,29 @@ private fun MeterRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // The name gives way first, so the figure is never pushed off the edge.
-            Text(
-                name,
-                style = TextStyle(color = quiet, fontSize = 14.sp),
-                modifier = GlanceModifier.defaultWeight(),
-                maxLines = 1,
-            )
+            if (opened == null) {
+                Text(
+                    name,
+                    style = TextStyle(color = quiet, fontSize = 14.sp),
+                    modifier = GlanceModifier.defaultWeight(),
+                    maxLines = 1,
+                )
+            } else {
+                // The name takes the tap too, as the arrow alone is small for a finger.
+                Row(
+                    modifier = GlanceModifier.defaultWeight().padding(vertical = 4.dp)
+                        .clickable(actionRunCallback<ToggleClaudeAction>()),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(name, style = TextStyle(color = quiet, fontSize = 14.sp), maxLines = 1)
+                    Image(
+                        provider = ImageProvider(if (opened) R.drawable.ic_collapse else R.drawable.ic_expand),
+                        contentDescription = if (opened) "Close Claude's limits" else "Show All models and Fable",
+                        modifier = GlanceModifier.size(20.dp),
+                        colorFilter = ColorFilter.tint(strong),
+                    )
+                }
+            }
             if (oldAsOf != null) {
                 // An old figure matters more than when it resets.
                 Text("as of $oldAsOf · ", style = TextStyle(color = ColorProvider(R.color.stale), fontSize = 13.sp), maxLines = 1)
@@ -408,7 +495,7 @@ private fun MeterRow(
             )
         }
         if (barPct != null) {
-            Spacer(GlanceModifier.height(8.dp))
+            Spacer(GlanceModifier.height(if (opened == null) 8.dp else 4.dp))
             Bar(barPct, barColor)
         }
     }
@@ -419,6 +506,14 @@ private fun CompactLayout(s: WidgetState) {
     Column(modifier = GlanceModifier.fillMaxSize()) {
         Lobster(16.dp)
         Spacer(GlanceModifier.height(6.dp))
+        if (!s.showClaude) {
+            s.services.filter { it.message == null }.flatMap { it.meters }.filter { it.barPct != null }.take(2)
+                .forEach {
+                    CompactMeter(it.label.substringBefore(' '), it.barPct ?: 0)
+                    Spacer(GlanceModifier.height(6.dp))
+                }
+            return@Column
+        }
         if (s.fiveHourPct != null) {
             CompactMeter("5h", s.fiveHourPct)
             Spacer(GlanceModifier.height(6.dp))
