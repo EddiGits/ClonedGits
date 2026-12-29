@@ -99,7 +99,7 @@ The menu button opens a pop-up over the home screen with your Claude Code sessio
 
 ## ⬆️ Updates
 
-The app looks at the branch names of this repository every six hours at most. Each version is on a branch `apk-ai-usage-<version>` as `release/AI-Usage-<version>.apk`, so publishing one needs nothing else. When a newer one is there, the widget shows an **Update** button, and the app has one too. A tap downloads it, checks that it is a newer version of this app with the same signature, and installs it. Android asks once to allow installs from AI Usage, and may ask to confirm the update.
+Every refresh, about each 15 minutes, looks at the branch names of this repository. Each version is on a branch `apk-ai-usage-<version>` as `release/AI-Usage-<version>.apk`, so publishing one needs nothing else. When a newer one is there, the widget shows an **Update** button, and the app has one too. A tap downloads it, checks that it is a newer version of this app with the same signature, and installs it. Android asks once to allow installs from AI Usage, and may ask to confirm the update.
 
 ## 🧩 Adding a service
 

@@ -8,17 +8,25 @@ import com.usage.claudewidget.data.UsageRepository
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.update.Updates
 import com.usage.claudewidget.widget.UsageWidget
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /** Fetches usage in the background and pushes the result into the widget. */
 class RefreshWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val result = UsageRepository(applicationContext).refresh()
-        UsageWidget.updateAll(applicationContext) // Claude first; the others may take longer
+        // Claude and a new version of the app first; the others may take longer.
+        val result = coroutineScope {
+            val update = async { Updates.checkQuietly(applicationContext) }
+            UsageRepository(applicationContext).refresh().also {
+                UsageWidget.updateAll(applicationContext)
+                update.await()
+                UsageWidget.updateAll(applicationContext)
+            }
+        }
         // Trouble with these waits for the next round, so it can't slow Claude's schedule down.
         Services.refreshConnected(applicationContext)
-        Updates.checkSometimes(applicationContext)
         // Snapshot + authState are already persisted by the repository; just re-render.
         UsageWidget.updateAll(applicationContext)
         return when (result) {

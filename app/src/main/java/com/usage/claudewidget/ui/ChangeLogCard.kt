@@ -21,6 +21,7 @@ private val CHANGES = listOf(
     "1.7" to listOf(
         "ElevenLabs has an arrow on the widget that opens all its credits",
         "An open arrow shows only that service; close it to see them all",
+        "Looks for a new version at every refresh, about each 15 minutes, and shows it on the widget",
     ),
     "1.6" to listOf(
         "Claude API credit shows the plan's credit from the Console, not the bought balance",

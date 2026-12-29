@@ -1,7 +1,5 @@
 package com.usage.claudewidget.update
 
-import org.json.JSONArray
-
 /**
  * A version that can be downloaded. Each one sits on its own branch of the public repository,
  * apk-ai-usage-<version>, as release/AI-Usage-<version>.apk, so the branch names alone say what is
@@ -16,18 +14,20 @@ data class Release(val version: String, val commit: String) {
 
     companion object {
         private const val REPO = "EddiGits/ClonedGits"
-        private const val BRANCH = "refs/heads/apk-ai-usage-"
-        const val LIST = "https://api.github.com/repos/$REPO/git/matching-refs/heads/apk-ai-usage-"
+
+        /**
+         * What git itself asks for the branches of a public repository. GitHub's API would answer
+         * only 60 times an hour for everyone behind the same mobile network address.
+         */
+        const val LIST = "https://github.com/$REPO.git/info/refs?service=git-upload-pack"
+        private val BRANCH = Regex("""^[0-9a-f]{4}([0-9a-f]{40}) refs/heads/apk-ai-usage-(\S+)$""", RegexOption.MULTILINE)
         private val VERSION = Regex("""\d+(\.\d+){1,3}""")
         private val COMMIT = Regex("[0-9a-f]{40}")
 
-        fun newest(body: String): Release? {
-            val refs = JSONArray(body)
-            return (0 until refs.length()).mapNotNull { i ->
-                val o = refs.optJSONObject(i) ?: return@mapNotNull null
-                of(o.optString("ref").removePrefix(BRANCH), o.optJSONObject("object")?.optString("sha").orEmpty())
-            }.maxWithOrNull { a, b -> compare(a.version, b.version) }
-        }
+        /** The newest version in git's list: a line "<length><commit> refs/heads/<branch>" for each. */
+        fun newest(list: String): Release? =
+            BRANCH.findAll(list).mapNotNull { of(it.groupValues[2], it.groupValues[1]) }
+                .maxWithOrNull { a, b -> compare(a.version, b.version) }
 
         /** Reads back what [toString] wrote. */
         fun fromText(text: String?): Release? = text?.split(' ')?.takeIf { it.size == 2 }?.let { of(it[0], it[1]) }

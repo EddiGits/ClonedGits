@@ -1,6 +1,7 @@
 package com.usage.claudewidget
 
 import com.usage.claudewidget.update.Release
+import com.usage.claudewidget.update.Updates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -9,18 +10,30 @@ import org.junit.Test
 
 class ReleaseTest {
     private val sha = "a85a7f4b73c06157f766ec61a25f653190f0fc95"
-    private fun ref(name: String, sha: String = this.sha) =
-        """{"ref":"refs/heads/apk-ai-usage-$name","object":{"sha":"$sha","type":"commit"}}"""
+    /** As git lists the branches of a repository. */
+    private fun list(vararg branches: String) =
+        "001e# service=git-upload-pack\n0000" + "0175$sha HEAD\u0000multi_ack symref=HEAD:refs/heads/main agent=git/github\n" +
+            branches.joinToString("") { "0048$sha refs/heads/$it\n" } + "0000"
 
     @Test fun newestBranchWins() {
-        val r = Release.newest("[${ref("1.9")},${ref("1.10")},${ref("1.4")}]")!!
+        val r = Release.newest(list("ai-usage-widget", "apk-ai-usage-1.10", "apk-ai-usage-1.4", "apk-ai-usage-1.9", "main"))!!
         assertEquals("1.10", r.version)
         assertEquals("https://raw.githubusercontent.com/EddiGits/ClonedGits/$sha/release/AI-Usage-1.10.apk", r.url)
     }
 
     @Test fun oddBranchesAreLeftOut() {
-        assertNull(Release.newest("[]"))
-        assertNull(Release.newest("[${ref("test")},${ref("9.9-beta")},${ref("9.9/../x")},${ref("9.9", "junk")},{}]"))
+        assertNull(Release.newest(""))
+        assertNull(Release.newest(list("main", "apk-ai-usage-test", "apk-ai-usage-9.9-beta", "apk-ai-usage-9.9/../x", "x/apk-ai-usage-9.9")))
+        assertNull(Release.newest("0048junk refs/heads/apk-ai-usage-9.9\n"))
+    }
+
+    @Test fun everyRefreshLooks() {
+        val now = 1_798_530_000_000L
+        assertTrue(Updates.isDue(0L, now))
+        assertTrue(Updates.isDue(now - 15 * 60_000L, now))
+        assertTrue(Updates.isDue(now - 2 * 60_000L, now))
+        assertFalse(Updates.isDue(now - 5_000L, now))
+        assertTrue(Updates.isDue(now + 3_600_000L, now)) // the phone's clock was set back
     }
 
     @Test fun onlyNewerVersionsAreOffered() {
