@@ -3,12 +3,11 @@ package com.usage.claudewidget.services
 import android.content.Context
 import com.usage.claudewidget.R
 import com.usage.claudewidget.data.Storage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.withContext
 
 /**
  * A usage source shown under Claude's own rows. To add one: implement this, add a parser to
@@ -26,7 +25,7 @@ interface UsageService {
 
     fun isConnected(storage: Storage): Boolean
     fun disconnect(context: Context)
-    /** Called on a background thread. */
+    /** [Services.refresh] runs this off the main thread; switch to it only for a WebView. */
     suspend fun fetch(context: Context, storage: Storage): ServiceResult
 }
 
@@ -46,7 +45,7 @@ object Services {
     suspend fun refresh(context: Context, service: UsageService): ServiceResult {
         val storage = Storage.get(context)
         val result = try {
-            service.fetch(context, storage)
+            withContext(Dispatchers.IO) { service.fetch(context, storage) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -71,21 +70,6 @@ object Services {
             .map { s -> async { s to refresh(context, s) } }
             .awaitAll()
             .toMap()
-    }
-}
-
-internal object Http {
-    private val client = OkHttpClient.Builder()
-        .callTimeout(20, TimeUnit.SECONDS)
-        .followRedirects(false) // never carry a key to another address
-        .build()
-
-    class Reply(val code: Int, val body: String)
-
-    fun get(url: String, headers: Map<String, String>): Reply {
-        val req = Request.Builder().url(url).header("Accept", "application/json")
-        headers.forEach { (k, v) -> req.header(k, v) }
-        return client.newCall(req.build()).execute().use { Reply(it.code, it.body?.string().orEmpty()) }
     }
 }
 
