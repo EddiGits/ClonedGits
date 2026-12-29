@@ -62,6 +62,27 @@ class OpenClaudeAppAction : ActionCallback {
     }
 }
 
+/** Tap on another service's row: open its usage page in whatever handles the link. */
+class OpenServiceAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters,
+    ) {
+        val url = parameters[URL] ?: return
+        try {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    companion object {
+        val URL = ActionParameters.Key<String>("service_url")
+    }
+}
+
 /** Shortcut chip: open a URL in the Claude app, falling back to the browser. */
 class OpenLinkAction : ActionCallback {
     override suspend fun onAction(

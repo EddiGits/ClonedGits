@@ -58,6 +58,20 @@ Anthropic provides no public API for subscription (Pro/Max) usage. This widget r
 - **Sign in once.** A single `claude.ai` login; you only re-authenticate when the long-lived session finally expires (weeks).
 - **Resizes freely.** Snaps between a compact and a full layout, and adapts to light & dark themes.
 
+## ➕ Other services
+
+ChatGPT, Manus and ElevenLabs sit under the Claude rows. Connect each one in the app; tap its row on the widget to open its usage page.
+
+| Service | What it shows | How it connects | Where the figure comes from |
+| --- | --- | --- | --- |
+| ChatGPT | Used % of the plan's Work/Codex allowance, per window (5H, 1W) | Sign in on chatgpt.com inside the app | The undocumented endpoint behind ChatGPT's own Usage page |
+| Manus | Credits left, and the share of the monthly quota used | API key from Settings → Developers | Official API, `usage.availableCredits` |
+| ElevenLabs | Credits left, and the share of the period's quota used | API key with only **User: Read** | Official API, `/v1/user/subscription` |
+
+ChatGPT publishes no counter for ordinary quick chat messages, so the widget can't show one. Keys and tokens are stored encrypted, like the Claude session, and are sent only to the service they belong to.
+
+To add a service, implement `UsageService`, add its parser to `ServiceParsers`, and list it in `Services.ALL`.
+
 ## 🛠 How it works
 
 You log in once through a real `claude.ai` WebView. The app harvests the `sessionKey` and `cf_clearance` cookies plus the WebView User-Agent, stores them encrypted on-device, and fetches usage headlessly with `OkHttp`. When a headless fetch hits Cloudflare's challenge, the app silently re-solves it in an off-screen WebView (no interaction needed while `sessionKey` is valid) and retries. A `WorkManager` job refreshes every ~15 minutes. You only sign in again when the long-lived `sessionKey` itself expires, at which point the widget shows a *“Tap to sign in”* state.

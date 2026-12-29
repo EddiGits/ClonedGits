@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.usage.claudewidget.services.ServiceSnapshot
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -37,6 +38,28 @@ class Storage private constructor(
 
     fun clearCredentials() {
         secure.edit().clear().apply()
+    }
+
+    // ---- other services: keys and tokens (encrypted), last figures (plain) ----
+    fun serviceSecret(id: String): String? = secure.getString("svc_$id", null)
+
+    fun setServiceSecret(id: String, value: String) =
+        secure.edit().putString("svc_$id", value).apply()
+
+    fun serviceSnapshot(id: String): ServiceSnapshot? =
+        ServiceSnapshot.fromJson(snapshot.getString("svc_$id", null))
+
+    fun saveServiceSnapshot(id: String, s: ServiceSnapshot) =
+        snapshot.edit().putString("svc_$id", s.toJson()).apply()
+
+    fun serviceNeedsAuth(id: String): Boolean = snapshot.getBoolean("svc_${id}_auth", false)
+
+    fun setServiceNeedsAuth(id: String, value: Boolean) =
+        snapshot.edit().putBoolean("svc_${id}_auth", value).apply()
+
+    fun clearService(id: String) {
+        secure.edit().remove("svc_$id").apply()
+        snapshot.edit().remove("svc_$id").remove("svc_${id}_auth").apply()
     }
 
     // ---- usage snapshot (plain, read by the widget) ----

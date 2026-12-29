@@ -1,0 +1,129 @@
+package com.usage.claudewidget
+
+import com.usage.claudewidget.services.ServiceParsers
+import com.usage.claudewidget.services.ServiceSnapshot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class ServiceParsersTest {
+    private val now = 1_798_530_000_000L // Dec 2026
+
+    @Test fun elevenLabsShowsRemainingCredits() {
+        val s = ServiceParsers.elevenLabs(
+            """{"tier":"creator","character_count":15800,"character_limit":100000,
+               "next_character_count_reset_unix":1799600000,"status":"active"}""", now,
+        )
+        val m = s.meters.single()
+        assertEquals("84,200 left", m.value)
+        assertEquals(15.8f, m.usedPct!!, 0.01f)
+        assertEquals(1_799_600_000_000L, m.resetsAtEpochMs)
+        assertEquals("15,800 of 100,000 credits used · creator plan", s.detail)
+    }
+
+    @Test fun elevenLabsOverageAndMissingResetStayReadable() {
+        val m = ServiceParsers.elevenLabs(
+            """{"character_count":120,"character_limit":100,"next_character_count_reset_unix":null,"tier":null}""", now,
+        ).meters.single()
+        assertEquals("0 left", m.value)
+        assertEquals(100f, m.usedPct!!, 0f)
+        assertEquals(0L, m.resetsAtEpochMs)
+    }
+
+    @Test fun elevenLabsRefusalNamesPermission() {
+        assertEquals(
+            "missing_permissions",
+            ServiceParsers.elevenLabsErrorCode("""{"detail":{"status":"missing_permissions","message":"x"}}"""),
+        )
+        assertEquals("", ServiceParsers.elevenLabsErrorCode("<html>"))
+    }
+
+    @Test fun manusUsesTheAuthoritativeTotal() {
+        // Documented shape: top-level fields, times as decimal strings.
+        val s = ServiceParsers.manus(
+            """{"ok":true,"request_id":"r","total_credits":2869,"free_credits":1500,"periodic_credits":1369,
+               "addon_credits":0,"pro_monthly_credits":4000,"event_credits":0,"refresh_credits":0,
+               "max_refresh_credits":300,"next_refresh_time":"1798560000","refresh_interval":"daily",
+               "current_period_end":"1799600000"}""", now,
+        )
+        val m = s.meters.single()
+        assertEquals("2,869 left", m.value)
+        assertEquals(65.775f, m.usedPct!!, 0.01f)
+        assertEquals(1_799_600_000_000L, m.resetsAtEpochMs)
+        assertEquals("Left: monthly 1,369 of 4,000 · daily 0 of 300 · free 1,500", s.detail)
+    }
+
+    @Test fun manusFreePlanHasNoBarAndIgnoresPastPeriod() {
+        val m = ServiceParsers.manus(
+            """{"data":{"total_credits":300,"pro_monthly_credits":0,"current_period_end":"1700000000",
+               "next_refresh_time":1798560000}}""", now,
+        ).meters.single()
+        assertNull(m.usedPct)
+        assertEquals("300 left", m.value)
+        assertEquals(1_798_560_000_000L, m.resetsAtEpochMs)
+    }
+
+    @Test fun manusErrorBodyIsNotZeroCredits() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ServiceParsers.manus("""{"ok":false,"error":{"code":"permission_denied"}}""", now)
+        }
+    }
+
+    @Test fun chatGptShowsBothWindows() {
+        val s = ServiceParsers.chatGpt(
+            """{"plan_type":"pro","rate_limit":{"allowed":true,
+               "primary_window":{"used_percent":12,"limit_window_seconds":18000,"reset_at":1798540000},
+               "secondary_window":{"used_percent":43,"limit_window_seconds":604800,"reset_at":1798900000}},
+               "credits":{"has_credits":true,"unlimited":false,"balance":"14.5"},
+               "additional_rate_limits":[{"limit_name":"Spark","rate_limit":{"primary_window":
+               {"used_percent":7,"limit_window_seconds":18000,"reset_at":1798540000},"secondary_window":null}}]}""", now,
+        )
+        assertEquals(listOf("ChatGPT 5H", "ChatGPT 1W"), s.meters.map { it.label })
+        assertEquals(listOf(12f, 43f), s.meters.map { it.usedPct })
+        assertEquals("pro plan · Spark 5H 7% · extra credits 15", s.detail)
+    }
+
+    @Test fun chatGptSingleWeeklyWindowKeepsItsOwnName() {
+        val s = ServiceParsers.chatGpt(
+            """{"plan_type":"plus","rate_limit":{"primary_window":{"used_percent":3,
+               "limit_window_seconds":604800,"reset_at":1798900000},"secondary_window":null},"credits":null}""", now,
+        )
+        assertEquals("ChatGPT 1W", s.meters.single().label)
+    }
+
+    @Test fun chatGptWithoutWindowsSaysSo() {
+        val m = ServiceParsers.chatGpt("""{"plan_type":"free","rate_limit":null}""", now).meters.single()
+        assertNull(m.usedPct)
+        assertEquals("no limit shown", m.value)
+    }
+
+    @Test fun chatGptOtherJsonIsRejected() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ServiceParsers.chatGpt("""{"detail":"Unauthorized"}""", now)
+        }
+    }
+
+    @Test fun chatGptSessionSignedInAndOut() {
+        val a = ServiceParsers.chatGptSession("""{"user":{"email":"a@b.c"},"account":{"id":"acc"},"accessToken":"tok"}""")!!
+        assertEquals("tok", a.accessToken)
+        assertEquals("acc", a.accountId)
+        assertNull(ServiceParsers.chatGptSession("{}"))
+        assertNull(ServiceParsers.chatGptSession("""{"WARNING_BANNER":"!!"}"""))
+        assertNull(ServiceParsers.chatGptSession("<html>Just a moment</html>"))
+    }
+
+    @Test fun windowNames() {
+        assertEquals("5H", ServiceParsers.windowLabel(18000.0))
+        assertEquals("5H", ServiceParsers.windowLabel(17940.0))
+        assertEquals("1W", ServiceParsers.windowLabel(604800.0))
+        assertEquals("30D", ServiceParsers.windowLabel(2592000.0))
+        assertEquals("", ServiceParsers.windowLabel(null))
+    }
+
+    @Test fun snapshotSurvivesStorage() {
+        val s = ServiceParsers.manus("""{"total_credits":5}""", now)
+        assertEquals(s, ServiceSnapshot.fromJson(s.toJson()))
+        assertNull(ServiceSnapshot.fromJson("junk"))
+    }
+}

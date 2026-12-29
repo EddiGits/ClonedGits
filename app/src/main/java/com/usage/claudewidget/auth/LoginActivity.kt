@@ -10,6 +10,7 @@ import android.widget.Toast
 import com.usage.claudewidget.data.Const
 import com.usage.claudewidget.data.CookieHarvester
 import com.usage.claudewidget.data.Storage
+import com.usage.claudewidget.services.ChatGptService
 import com.usage.claudewidget.widget.UsageWidget
 import com.usage.claudewidget.work.RefreshScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -19,12 +20,15 @@ import kotlinx.coroutines.launch
 /**
  * One-time interactive login. Loads claude.ai in a WebView; once a sessionKey cookie
  * appears, harvests cookies + the WebView's User-Agent, then finishes.
+ * With [EXTRA_CHATGPT] it does the same on chatgpt.com, whose session stays in the
+ * app's own WebView store; [ChatGptService] reads it from there.
  */
 class LoginActivity : Activity() {
 
     private lateinit var webView: WebView
     private val storage by lazy { Storage.get(this) }
     private var captured = false
+    private val chatGpt by lazy { intent.getBooleanExtra(EXTRA_CHATGPT, false) }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,12 +46,20 @@ class LoginActivity : Activity() {
 
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
-                    tryCapture()
+                    if (chatGpt) finishIfChatGptSignedIn() else tryCapture()
                 }
             }
-            loadUrl(Const.LOGIN_URL)
+            loadUrl(if (chatGpt) ChatGptService.LOGIN_URL else Const.LOGIN_URL)
         }
         setContentView(webView)
+    }
+
+    private fun finishIfChatGptSignedIn() {
+        if (captured || !ChatGptService.hasSessionCookie()) return
+        captured = true
+        CookieManager.getInstance().flush()
+        setResult(Activity.RESULT_OK)
+        finish()
     }
 
     private fun tryCapture() {
@@ -73,5 +85,9 @@ class LoginActivity : Activity() {
     override fun onDestroy() {
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_CHATGPT = "chatgpt"
     }
 }

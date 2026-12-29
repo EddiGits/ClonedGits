@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,6 +34,7 @@ import com.usage.claudewidget.auth.LoginActivity
 import com.usage.claudewidget.data.FetchResult
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.data.UsageRepository
+import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.widget.UsageWidget
 import kotlinx.coroutines.launch
 
@@ -58,6 +60,8 @@ private fun SetupScreen() {
 
     var status by remember { mutableStateOf(describe(storage)) }
     var debug by remember { mutableStateOf("") }
+    // Bumped after every fetch, so the service cards re-read what was stored.
+    var version by remember { mutableIntStateOf(0) }
 
     val loginLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -72,10 +76,15 @@ private fun SetupScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Claude Usage Widget", style = MaterialTheme.typography.headlineSmall)
+        Text("Claude", style = MaterialTheme.typography.titleMedium)
         Text(status, style = MaterialTheme.typography.bodyMedium)
 
         Button(onClick = { loginLauncher.launch(Intent(context, LoginActivity::class.java)) }) {
             Text(if (storage.isLoggedIn) "Re-sign in" else "Sign in")
+        }
+
+        Services.ALL.forEach { service ->
+            ServiceCard(service, version, onChanged = { version++ })
         }
 
         OutlinedButton(onClick = {
@@ -104,6 +113,9 @@ private fun SetupScreen() {
                     is FetchResult.Soft -> "Transient: ${r.reason}"
                 }
                 status = describe(storage)
+                Services.refreshConnected(context)
+                UsageWidget.updateAll(context)
+                version++
             }
         }) { Text("Test fetch now") }
 

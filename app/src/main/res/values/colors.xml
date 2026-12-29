@@ -3,4 +3,7 @@
     <color name="accent">#FFD97757</color>
     <color name="bar_track">#22000000</color>
     <color name="stale">#FFE0A000</color>
+    <color name="bar_chatgpt">#FF10A37F</color>
+    <color name="bar_manus">#FF4C7DF0</color>
+    <color name="bar_elevenlabs">#FF7A5AE0</color>
 </resources>
