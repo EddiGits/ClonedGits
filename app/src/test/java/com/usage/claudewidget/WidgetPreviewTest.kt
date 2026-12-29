@@ -458,7 +458,18 @@ class WidgetPreviewTest {
             settle()
         }
         assertEquals(setOf("apps"), open)
-        picture("settings-apps-open")
+        // Nothing draws by itself in this test, and a section only grows from one drawing to the next.
+        val frame = Canvas(Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888))
+        repeat(60) {
+            view.draw(frame)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
+        }
+        val opened = picture("settings-apps-open")
+        // Right of the rows, where the closed section leaves the black background.
+        val x = (336 * dp).toInt()
+        val y = (225 * dp).toInt()
+        assertEquals(android.graphics.Color.BLACK, closed.getPixel(x, y))
+        assertEquals("the section is open", 0xFF151517.toInt(), opened.getPixel(x, y))
     }
 
     private companion object {
