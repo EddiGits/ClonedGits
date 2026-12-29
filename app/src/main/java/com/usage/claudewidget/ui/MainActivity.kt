@@ -75,7 +75,7 @@ private fun SetupScreen() {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Claude Usage Widget", style = MaterialTheme.typography.headlineSmall)
+        Text("AI Usage", style = MaterialTheme.typography.headlineSmall)
         Text("Claude", style = MaterialTheme.typography.titleMedium)
         Text(status, style = MaterialTheme.typography.bodyMedium)
 

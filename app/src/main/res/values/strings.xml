@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Claude Usage</string>
-    <string name="sign_in">Sign in to Claude</string>
+    <string name="app_name">AI Usage</string>
+    <string name="sign_in">Sign in</string>
     <string name="widget_description">Claude, ChatGPT, Manus and ElevenLabs usage on your home screen</string>
 </resources>

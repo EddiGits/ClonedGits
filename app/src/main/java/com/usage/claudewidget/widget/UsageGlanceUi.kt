@@ -148,7 +148,7 @@ private fun FullLayout(s: WidgetState, width: Dp) {
             Lobster(22.dp)
             Spacer(GlanceModifier.width(6.dp))
             Text(
-                "AI usage",
+                "AI Usage",
                 style = TextStyle(
                     color = GlanceTheme.colors.onSurface,
                     fontWeight = FontWeight.Medium,

@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🦞 Claude Usage Widget
+# 🦞 AI Usage Widget
 
 **An Android home-screen widget for your Claude subscription usage.**
 Keeps your `5H` and `1W` percentages (plus *“resets in”* countdowns) live on your home screen.
@@ -35,10 +35,10 @@ Then continue with first-run setup below.
 
 ## 👋 First-run setup
 
-1. Open the **Claude Usage** app and tap **Sign in**, then complete the normal `claude.ai` login in the WebView. It closes automatically once it captures your session.
+1. Open the **AI Usage** app and tap **Sign in**, then complete the normal `claude.ai` login in the WebView. It closes automatically once it captures your session.
 2. Tap **Test fetch now** to confirm it prints your current `5H` and `1W` percentages. These should match `claude.ai/settings/usage`.
 3. Tap **Disable battery optimization** and allow it, so Android doesn't kill the 15-minute background refresh.
-4. Long-press your home screen → **Widgets** → **Claude Usage**, drag it on, and resize it however you like. Tap it any time to refresh.
+4. Long-press your home screen → **Widgets** → **AI Usage**, drag it on, and resize it however you like. Tap it any time to refresh.
 
 ## 📋 Requirements
 
