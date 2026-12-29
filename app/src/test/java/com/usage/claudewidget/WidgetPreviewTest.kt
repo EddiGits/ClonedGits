@@ -61,27 +61,27 @@ class WidgetPreviewTest {
 
     private val full = WidgetState(
         needsLogin = false, hasData = true,
-        fiveHourPct = 31, fiveHourResets = "3h 12m",
-        sevenDayPct = 58, sevenDayResets = "4d 2h",
-        extras = listOf(ExtraMeter("Fable only", 74, "4d 2h")),
+        fiveHourPct = 31, fiveHourResets = "3h",
+        sevenDayPct = 58, sevenDayResets = "4d", updated = "6:06 PM",
+        extras = listOf(ExtraMeter("Fable only", 74, "4d")),
         stale = false,
         services = listOf(
             rows(
                 "chatgpt", null,
-                ServiceMeter("ChatGPT 5H", "12%", 12, "2h 40m"),
-                ServiceMeter("ChatGPT 1W", "43%", 43, "5d 6h"),
+                ServiceMeter("ChatGPT 5-hour", "12%", 12, "2h"),
+                ServiceMeter("ChatGPT weekly", "43%", 43, "5d"),
             ),
-            rows("manus", null, ServiceMeter("Manus", "2,869 left", 66, "12d 3h")),
-            rows("elevenlabs", null, ServiceMeter("ElevenLabs", "84,200 left", 16, "12d 9h")),
+            rows("manus", null, ServiceMeter("Manus credits", "2,869 left", 66, "12d")),
+            rows("elevenlabs", null, ServiceMeter("ElevenLabs credits", "84,200 left", 16, "12d")),
         ),
         anyService = true,
     )
 
     private val notConnected = full.copy(
         services = listOf(
-            rows("chatgpt", "tap to connect"),
-            rows("manus", "tap to connect"),
-            rows("elevenlabs", "tap to connect"),
+            rows("chatgpt", "Tap to connect"),
+            rows("manus", "Tap to connect"),
+            rows("elevenlabs", "Tap to connect"),
         ),
         anyService = false,
     )
@@ -95,15 +95,22 @@ class WidgetPreviewTest {
 
     private val mixed = full.copy(needsLogin = true, hasData = false, extras = emptyList())
 
-    @Test fun drawChannels() = draw("channels", channels, 340, 440, "Home", "Budget", "1W", "ElevenLabs")
-    @Test fun drawChannelsSmall() = draw("channels-small", channels, 340, 200, "Home", "1W")
-    @Test fun drawWide() = draw("wide", full, 340, 400, "5H", "1W", "Fable only", "ChatGPT 5H", "ChatGPT 1W", "Manus", "ElevenLabs", "84,200 left")
-    @Test fun drawNarrow() = draw("narrow", full, 220, 380, "5H", "ChatGPT 5H", "ElevenLabs")
-    @Test fun drawShort() = draw("short", full, 340, 200, "5H", "1W")
-    @Test fun drawNotConnected() = draw("not-connected", notConnected, 340, 300, "Fable only", "Manus", "tap to connect")
-    @Test fun drawWithoutClaude() = draw("without-claude", mixed, 340, 300, "Claude", "tap to sign in", "ChatGPT 5H")
-    @Test fun drawTiny() = draw("tiny", full, 80, 80, "5H", "31%")
-    @Test @Config(sdk = [34], qualifiers = "+night") fun drawNight() = draw("wide-night", full, 340, 400, "ElevenLabs")
+    @Test fun drawWide() = draw(
+        "wide", full, 370, 480,
+        "Updated 6:06 PM", "Claude 5-hour", "Claude weekly · All models", "Claude weekly · Fable",
+        "ChatGPT weekly", "Resets in 5d · ", "43%", "Manus credits", "ElevenLabs credits", "84,200 left",
+    )
+    @Test fun drawChannels() =
+        draw("channels", channels, 370, 480, "Claude weekly · Fable", "ElevenLabs credits", "Home", "Budget")
+    @Test fun drawChannelsSmall() = draw("channels-small", channels, 370, 220, "Claude weekly · All models", "Home")
+    @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude · All models", "58%", "ElevenLabs credits")
+    @Test fun drawShort() = draw("short", full, 370, 200, "Claude 5-hour", "31%")
+    @Test fun drawNotConnected() =
+        draw("not-connected", notConnected, 370, 380, "Claude weekly · Fable", "Manus", "Tap to connect")
+    @Test fun drawWithoutClaude() = draw("without-claude", mixed, 370, 340, "Claude", "Tap to sign in", "ChatGPT weekly")
+    @Test fun drawTiny() = draw("tiny", full, 80, 80, "Week", "58%")
+    @Test @Config(sdk = [34], qualifiers = "+night") fun drawNight() =
+        draw("channels-night", channels, 370, 480, "ElevenLabs credits")
 
     private fun draw(name: String, state: WidgetState, w: Int, h: Int, vararg expected: String) = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()

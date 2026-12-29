@@ -98,8 +98,8 @@ private fun SetupScreen() {
                     is FetchResult.Success -> {
                         UsageWidget.updateAll(context)
                         buildString {
-                            r.snapshot.fiveHour?.let { append("5H: ${it.utilization}%   ") }
-                            append("1W: ${r.snapshot.sevenDay.utilization}%")
+                            r.snapshot.fiveHour?.let { append("5-hour: ${it.utilization}%   ") }
+                            append("weekly: ${r.snapshot.sevenDay.utilization}%")
                             r.snapshot.extras.forEach {
                                 append("\n${it.label}: ${it.window.utilization}%")
                             }
@@ -140,8 +140,8 @@ private fun describe(s: Storage): String = buildString {
     append("\norg: ").append(s.orgId ?: "-")
     if (s.hasSnapshot) {
         append("\nlast:")
-        if (s.fiveHourUtil >= 0f) append(" 5H ").append(s.fiveHourUtil.toInt()).append("% ")
-        append(" 1W ").append(s.sevenDayUtil.toInt()).append("%")
+        if (s.fiveHourUtil >= 0f) append(" 5-hour ").append(s.fiveHourUtil.toInt()).append("% ")
+        append(" weekly ").append(s.sevenDayUtil.toInt()).append("%")
     }
 }
 

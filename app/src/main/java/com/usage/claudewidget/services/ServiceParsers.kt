@@ -16,7 +16,7 @@ object ServiceParsers {
         return ServiceSnapshot(
             meters = listOf(
                 Meter(
-                    label = "ElevenLabs",
+                    label = "ElevenLabs credits",
                     usedPct = percent(used, limit),
                     value = "${credits(left)} left",
                     resetsAtEpochMs = seconds(o.number("next_character_count_reset_unix")),
@@ -56,7 +56,7 @@ object ServiceParsers {
         return ServiceSnapshot(
             meters = listOf(
                 Meter(
-                    label = "Manus",
+                    label = "Manus credits",
                     // Only a monthly quota gives the bar something to be a share of.
                     usedPct = if (monthly > 0) percent(monthly - periodic, monthly) else null,
                     value = "${credits(total)} left",
@@ -106,14 +106,16 @@ object ServiceParsers {
             )
         }
 
-    /** 18000 → "5H", 604800 → "1W", 2592000 → "30D", in the style of the Claude rows. */
+    /** 18000 → "5-hour", 604800 → "weekly", 2592000 → "monthly". */
     fun windowLabel(seconds: Double?): String {
         val hours = Math.round((seconds ?: 0.0) / 3600)
         return when {
             hours <= 0 -> ""
-            hours % 168 == 0L -> "${hours / 168}W"
-            hours % 24 == 0L -> "${hours / 24}D"
-            else -> "${hours}H"
+            hours == 24L -> "daily"
+            hours == 168L -> "weekly"
+            hours == 720L -> "monthly"
+            hours % 24 == 0L -> "${hours / 24}-day"
+            else -> "${hours}-hour"
         }
     }
 

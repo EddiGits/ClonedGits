@@ -6,4 +6,7 @@
     <color name="bar_chatgpt">#FF2BC49A</color>
     <color name="bar_manus">#FF7DA2FF</color>
     <color name="bar_elevenlabs">#FFA48CFF</color>
+    <color name="widget_background">#FF1F1F1E</color>
+    <color name="widget_text">#FFFAF9F5</color>
+    <color name="widget_text_quiet">#FFA6A49C</color>
 </resources>

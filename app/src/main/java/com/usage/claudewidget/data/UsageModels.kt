@@ -87,7 +87,7 @@ data class UsageSnapshot(
             }.orEmpty()
             val extras = (topLevelExtras + limitExtras).distinctBy { it.label }
             return UsageSnapshot(
-                fiveHour = root.optJSONObject("five_hour")?.toWindow(),
+                fiveHour = fiveHourWindow(root),
                 sevenDay = root.getJSONObject("seven_day").toWindow(),
                 extras = extras,
                 fetchedAtEpochMs = now,
@@ -95,6 +95,20 @@ data class UsageSnapshot(
                 rawBody = body,
             )
         }
+
+        /**
+         * Plans without a 5-hour limit send null, or a window with no reset time. An untouched
+         * window looks the same (0%, no reset time) and has nothing to show yet either.
+         */
+        private fun fiveHourWindow(root: JSONObject): Window? {
+            val o = root.optJSONObject("five_hour") ?: return null
+            if (o.isNull("utilization") || o.isNull("resets_at")) return null
+            return o.toWindow().takeIf { it.resetsAtEpochMs > 0L }
+        }
+
+        /** A stored 5-hour figure counts only until its reset time; after that it's history. */
+        fun fiveHourIsCurrent(utilization: Float, resetsAtEpochMs: Long, now: Long): Boolean =
+            utilization >= 0f && resetsAtEpochMs > now
 
         /** "scope" is a plain string or {"model":{"id","displayName"},"surface":...}. */
         private fun scopeName(o: JSONObject): String? {

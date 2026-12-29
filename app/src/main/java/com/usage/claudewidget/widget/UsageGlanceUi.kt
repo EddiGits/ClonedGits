@@ -6,7 +6,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
@@ -49,15 +48,17 @@ data class WidgetState(
     val hasData: Boolean,
     /** Null on plans without a 5-hour limit. */
     val fiveHourPct: Int?,
-    val fiveHourResets: String,
+    val fiveHourResets: String?,
     val sevenDayPct: Int,
-    val sevenDayResets: String,
+    val sevenDayResets: String?,
     val extras: List<ExtraMeter>,
     val stale: Boolean,
     val services: List<ServiceRows> = emptyList(),
     /** At least one of [services] is connected, so there's more to show than Claude. */
     val anyService: Boolean = false,
     val channels: List<ChannelLink> = emptyList(),
+    /** When the figures were fetched, ready to show; null before the first fetch. */
+    val updated: String? = null,
 )
 
 /** One other service (ChatGPT, Manus, ...): its rows, or a [message] in their place. */
@@ -81,12 +82,13 @@ data class ServiceMeter(
 data class ExtraMeter(
     val label: String,
     val pct: Int,
-    val resets: String,
+    val resets: String?,
 )
 
+private val EDGE = 16.dp
 private val COMPACT_MAX_WIDTH = 130.dp
 private val WIDE_MIN_WIDTH = 260.dp
-private val EXTRA_WIDE_MIN_WIDTH = 320.dp
+private val FULL_TEXT_MIN_WIDTH = 340.dp
 
 /**
  * Shortcut chips at the bottom of the Full layout.
@@ -111,6 +113,9 @@ private val SHORTCUTS = listOf(
 // Colors come from resources so they auto-adapt to light/dark via values-night.
 private val accent = ColorProvider(R.color.accent)
 private fun barTrack() = ColorProvider(R.color.bar_track)
+private val background = ColorProvider(R.color.widget_background)
+private val strong = ColorProvider(R.color.widget_text)
+private val quiet = ColorProvider(R.color.widget_text_quiet)
 
 @Composable
 fun UsageWidgetContent(state: WidgetState) {
@@ -130,9 +135,9 @@ fun UsageWidgetContent(state: WidgetState) {
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(GlanceTheme.colors.widgetBackground)
+            .background(background)
             .cornerRadius(20.dp)
-            .padding(if (compact) 8.dp else 12.dp)
+            .padding(if (compact) 8.dp else EDGE)
             .clickable(tap),
     ) {
         when {
@@ -141,13 +146,14 @@ fun UsageWidgetContent(state: WidgetState) {
             compact -> if (state.hasData) CompactLayout(state) else Loading(compact)
             else -> FullLayout(state, size.width, size.height)
         }
-        if (state.stale && !signInOnly) StaleDot()
+        // The Full layout colors its "Updated" time instead.
+        if (state.stale && compact && !signInOnly) StaleDot()
     }
 }
 
 @Composable
 private fun FullLayout(s: WidgetState, width: Dp, height: Dp) {
-    val channelRows = ChannelLinks.rows(s.channels, width.value - 24f)
+    val channelRows = ChannelLinks.rows(s.channels, width.value - EDGE.value * 2)
     // Rows that don't fit above the buttons go to the end of the list, so none is lost.
     val pinned = when {
         height >= 360.dp -> 3
@@ -158,32 +164,31 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp) {
     val refresh = actionRunCallback<RefreshAction>()
     val openApp = actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))
     Column(modifier = GlanceModifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Lobster(22.dp)
-            Spacer(GlanceModifier.width(6.dp))
-            Text(
-                "AI Usage",
-                style = TextStyle(
-                    color = GlanceTheme.colors.onSurface,
-                    fontWeight = FontWeight.Medium,
-                ),
-            )
-        }
-        Spacer(GlanceModifier.height(8.dp))
+        Header(s, width, refresh, openApp)
+        Spacer(GlanceModifier.height(12.dp))
         // A list, so a small widget scrolls instead of cutting services off.
         LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
             when {
-                s.needsLogin -> item { ListRow(openApp) { MessageRow("Claude", "tap to sign in") } }
-                !s.hasData -> item { ListRow(refresh) { MessageRow("Claude", "waiting for first update") } }
+                s.needsLogin -> item { ListRow(openApp) { MessageRow("Claude", "Tap to sign in") } }
+                !s.hasData -> item { ListRow(refresh) { MessageRow("Claude", "Waiting for first update") } }
                 else -> {
+                    val weekly = if (width >= FULL_TEXT_MIN_WIDTH) "Claude weekly" else "Claude"
                     if (s.fiveHourPct != null) {
-                        item { ListRow(refresh) { MeterRow("5H", "${s.fiveHourPct}%", s.fiveHourPct, "resets in ${s.fiveHourResets}") } }
+                        item {
+                            ListRow(refresh) {
+                                MeterRow("Claude 5-hour", "${s.fiveHourPct}%", s.fiveHourPct, s.fiveHourResets, width)
+                            }
+                        }
                     }
-                    item { ListRow(refresh) { MeterRow("1W", "${s.sevenDayPct}%", s.sevenDayPct, "resets in ${s.sevenDayResets}") } }
+                    item {
+                        ListRow(refresh) {
+                            MeterRow("$weekly · All models", "${s.sevenDayPct}%", s.sevenDayPct, s.sevenDayResets, width)
+                        }
+                    }
                     // Extra bars deep-link to the Claude app's Usage screen.
                     items(s.extras) { e ->
                         ListRow(actionRunCallback<OpenClaudeUsageAction>()) {
-                            MeterRow(e.label, "${e.pct}%", e.pct, "resets in ${e.resets}", labelWidth = null)
+                            MeterRow("$weekly · ${e.label.removeSuffix(" only")}", "${e.pct}%", e.pct, e.resets, width)
                         }
                     }
                 }
@@ -198,10 +203,7 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp) {
                                 actionParametersOf(OpenServiceAction.URL to service.url)
                             )
                         ) {
-                            MeterRow(
-                                m.label, m.value, m.barPct, resetText(m, width),
-                                labelWidth = null, barColor = ColorProvider(service.barColorRes),
-                            )
+                            MeterRow(m.label, m.value, m.barPct, m.resets, width, ColorProvider(service.barColorRes))
                         }
                     }
                 }
@@ -212,8 +214,44 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp) {
         channelRows.take(pinned).forEach {
             Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp)) { ChannelRow(it) }
         }
-        Spacer(GlanceModifier.height(6.dp))
+        Spacer(GlanceModifier.height(8.dp))
         ShortcutRow()
+    }
+}
+
+/** Name on the left; when the figures were fetched, refresh, and the way into the app on the right. */
+@Composable
+private fun Header(s: WidgetState, width: Dp, refresh: Action, openApp: Action) {
+    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Lobster(22.dp)
+        Spacer(GlanceModifier.width(6.dp))
+        Text(
+            "AI Usage",
+            style = TextStyle(color = strong, fontWeight = FontWeight.Medium, fontSize = 16.sp),
+            modifier = GlanceModifier.defaultWeight(),
+            maxLines = 1,
+        )
+        if (s.updated != null && width >= WIDE_MIN_WIDTH) {
+            Text(
+                "Updated ${s.updated}",
+                style = TextStyle(color = if (s.stale) ColorProvider(R.color.stale) else quiet, fontSize = 12.sp),
+                maxLines = 1,
+            )
+        }
+        HeaderButton(R.drawable.ic_refresh, "Refresh", refresh)
+        HeaderButton(R.drawable.ic_settings, "Open AI Usage", openApp)
+    }
+}
+
+@Composable
+private fun HeaderButton(iconRes: Int, contentDescription: String, onTap: Action) {
+    Box(modifier = GlanceModifier.padding(horizontal = 6.dp, vertical = 4.dp).clickable(onTap)) {
+        Image(
+            provider = ImageProvider(iconRes),
+            contentDescription = contentDescription,
+            modifier = GlanceModifier.size(20.dp),
+            colorFilter = ColorFilter.tint(quiet),
+        )
     }
 }
 
@@ -243,7 +281,7 @@ private fun ChannelRow(row: List<ChannelLink>) {
                 ) {
                     Text(
                         channel.name,
-                        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp),
+                        style = TextStyle(color = strong, fontSize = 12.sp),
                         maxLines = 1,
                     )
                 }
@@ -255,7 +293,7 @@ private fun ChannelRow(row: List<ChannelLink>) {
 /** List entries need their own tap action; a tap on one doesn't reach the widget behind it. */
 @Composable
 private fun ListRow(onTap: Action, content: @Composable () -> Unit) {
-    Box(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 9.dp).clickable(onTap)) {
+    Box(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 16.dp).clickable(onTap)) {
         content()
     }
 }
@@ -265,10 +303,11 @@ private fun MessageRow(title: String, message: String) {
     Row(modifier = GlanceModifier.fillMaxWidth()) {
         Text(
             title,
-            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = quiet, fontSize = 14.sp),
+            modifier = GlanceModifier.defaultWeight(),
+            maxLines = 1,
         )
-        Spacer(GlanceModifier.width(8.dp))
-        Text(message, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant), maxLines = 1)
+        Text(message, style = TextStyle(color = strong, fontSize = 13.sp), maxLines = 1)
     }
 }
 
@@ -305,29 +344,27 @@ private fun ShortcutChip(shortcut: Shortcut) {
             provider = ImageProvider(shortcut.iconRes),
             contentDescription = shortcut.contentDescription,
             modifier = GlanceModifier.size(18.dp),
-            colorFilter = if (shortcut.tint) ColorFilter.tint(GlanceTheme.colors.onSurface) else null,
+            colorFilter = if (shortcut.tint) ColorFilter.tint(strong) else null,
         )
     }
 }
 
-/** Fits the reset time to the space a row has left: "resets in 3h", "3h", or nothing. */
-private fun resetText(m: ServiceMeter, width: Dp): String? {
-    if (m.resets == null) return null
-    val longValue = m.value.length > 4 // "84,200 left" rather than "12%"
-    return when {
-        width >= (if (longValue) EXTRA_WIDE_MIN_WIDTH else WIDE_MIN_WIDTH) -> "resets in ${m.resets}"
-        !longValue || width >= WIDE_MIN_WIDTH -> m.resets
-        else -> null
-    }
+/** Fits the reset time to the space a row has: "Resets in 3d · ", "3d · ", or nothing. */
+private fun resetText(resets: String?, value: String, width: Dp): String? = when {
+    resets == null -> null
+    width >= FULL_TEXT_MIN_WIDTH -> "Resets in $resets · "
+    width >= WIDE_MIN_WIDTH || value.length <= 4 -> "$resets · " // "12%" leaves more room than "84,200 left"
+    else -> null
 }
 
+/** Name on the left, quiet reset time and bold figure on the right, slim bar underneath. */
 @Composable
 private fun MeterRow(
-    label: String,
+    name: String,
     value: String,
     barPct: Int?,
     resets: String?,
-    labelWidth: Dp? = 28.dp,
+    width: Dp,
     barColor: ColorProvider = accent,
 ) {
     Column(modifier = GlanceModifier.fillMaxWidth()) {
@@ -335,29 +372,24 @@ private fun MeterRow(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // The name gives way first, so the figure is never pushed off the edge.
             Text(
-                label,
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontWeight = FontWeight.Bold),
-                modifier = if (labelWidth != null) GlanceModifier.width(labelWidth) else GlanceModifier,
+                name,
+                style = TextStyle(color = quiet, fontSize = 14.sp),
+                modifier = GlanceModifier.defaultWeight(),
                 maxLines = 1,
             )
-            if (labelWidth == null) Spacer(GlanceModifier.width(8.dp))
+            resetText(resets, value, width)?.let {
+                Text(it, style = TextStyle(color = quiet, fontSize = 13.sp), maxLines = 1)
+            }
             Text(
                 value,
-                style = TextStyle(color = GlanceTheme.colors.onSurface, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = strong, fontWeight = FontWeight.Bold, fontSize = 14.sp),
                 maxLines = 1,
             )
-            Spacer(GlanceModifier.defaultWeight())
-            if (resets != null) {
-                Text(
-                    resets,
-                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant),
-                    maxLines = 1,
-                )
-            }
         }
         if (barPct != null) {
-            Spacer(GlanceModifier.height(4.dp))
+            Spacer(GlanceModifier.height(8.dp))
             Bar(barPct, barColor)
         }
     }
@@ -369,10 +401,10 @@ private fun CompactLayout(s: WidgetState) {
         Lobster(16.dp)
         Spacer(GlanceModifier.height(6.dp))
         if (s.fiveHourPct != null) {
-            CompactMeter("5H", s.fiveHourPct)
+            CompactMeter("5h", s.fiveHourPct)
             Spacer(GlanceModifier.height(6.dp))
         }
-        CompactMeter("1W", s.sevenDayPct)
+        CompactMeter("Week", s.sevenDayPct)
     }
 }
 
@@ -382,12 +414,12 @@ private fun CompactMeter(label: String, pct: Int) {
         Row(modifier = GlanceModifier.fillMaxWidth()) {
             Text(
                 label,
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = quiet, fontWeight = FontWeight.Bold),
             )
             Spacer(GlanceModifier.defaultWeight())
             Text(
                 "$pct%",
-                style = TextStyle(color = GlanceTheme.colors.onSurface, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = strong, fontWeight = FontWeight.Bold),
             )
         }
         Spacer(GlanceModifier.height(3.dp))
@@ -399,7 +431,7 @@ private fun CompactMeter(label: String, pct: Int) {
 private fun Bar(pct: Int, color: ColorProvider = accent) {
     LinearProgressIndicator(
         progress = (pct.coerceIn(0, 100)) / 100f,
-        modifier = GlanceModifier.fillMaxWidth().height(6.dp).cornerRadius(3.dp),
+        modifier = GlanceModifier.fillMaxWidth().height(4.dp).cornerRadius(2.dp),
         color = color,
         backgroundColor = barTrack(),
     )
@@ -425,7 +457,7 @@ private fun SignInPrompt(compact: Boolean) {
         Spacer(GlanceModifier.height(6.dp))
         Text(
             if (compact) "Sign in" else "Tap to sign in",
-            style = TextStyle(color = GlanceTheme.colors.onSurface, fontWeight = FontWeight.Medium),
+            style = TextStyle(color = strong, fontWeight = FontWeight.Medium),
         )
     }
 }
@@ -437,7 +469,7 @@ private fun Loading(compact: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("…", style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant))
+        Text("…", style = TextStyle(color = quiet))
     }
 }
 

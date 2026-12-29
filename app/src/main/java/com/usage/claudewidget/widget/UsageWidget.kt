@@ -1,6 +1,7 @@
 package com.usage.claudewidget.widget
 
 import android.content.Context
+import android.text.format.DateUtils
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
@@ -11,7 +12,9 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import com.usage.claudewidget.data.AuthState
 import com.usage.claudewidget.data.Storage
+import com.usage.claudewidget.data.UsageSnapshot
 import com.usage.claudewidget.services.Services
+import java.text.DateFormat
 import kotlin.math.roundToInt
 
 class UsageWidget : GlanceAppWidget() {
@@ -41,9 +44,9 @@ class UsageWidget : GlanceAppWidget() {
                 barColorRes = service.barColorRes,
                 url = service.usageUrl,
                 message = when {
-                    !service.isConnected(s) -> "tap to connect"
-                    s.serviceNeedsAuth(service.id) -> "tap to reconnect"
-                    snap == null -> "waiting for first update"
+                    !service.isConnected(s) -> "Tap to connect"
+                    s.serviceNeedsAuth(service.id) -> "Tap to reconnect"
+                    snap == null -> "Waiting for first update"
                     else -> null
                 },
                 meters = snap?.meters.orEmpty().map {
@@ -51,27 +54,37 @@ class UsageWidget : GlanceAppWidget() {
                         label = it.label,
                         value = it.value ?: "${(it.usedPct ?: 0f).roundToInt()}%",
                         barPct = it.usedPct?.roundToInt(),
-                        resets = if (it.resetsAtEpochMs > 0) TimeFmt.resetsIn(it.resetsAtEpochMs, now) else null,
+                        resets = TimeFmt.shortResetsIn(it.resetsAtEpochMs, now),
                     )
                 },
                 stale = service.isConnected(s) && snap != null && TimeFmt.isStale(snap.fetchedAtEpochMs, now),
             )
         }
+        // The oldest figure on show, so the time never claims more than is true.
+        val updatedAt = (
+            listOf(if (s.isLoggedIn) s.fetchedAt else 0L) +
+                Services.ALL.filter { it.isConnected(s) }
+                    .map { s.serviceSnapshot(it.id)?.fetchedAtEpochMs ?: 0L }
+            ).filter { it > 0L }.minOrNull()
         return WidgetState(
+            updated = updatedAt?.let {
+                DateUtils.formatSameDayTime(it, now, DateFormat.SHORT, DateFormat.SHORT).toString()
+            },
             channels = s.channels,
             services = services,
             anyService = Services.ALL.any { it.isConnected(s) },
             needsLogin = !s.isLoggedIn || s.authState == AuthState.NEEDS_LOGIN,
             hasData = s.hasSnapshot,
-            fiveHourPct = s.fiveHourUtil.takeIf { it >= 0f }?.roundToInt(),
-            fiveHourResets = TimeFmt.resetsIn(s.fiveHourReset, now),
+            fiveHourPct = s.fiveHourUtil
+                .takeIf { UsageSnapshot.fiveHourIsCurrent(it, s.fiveHourReset, now) }?.roundToInt(),
+            fiveHourResets = TimeFmt.shortResetsIn(s.fiveHourReset, now),
             sevenDayPct = s.sevenDayUtil.coerceAtLeast(0f).roundToInt(),
-            sevenDayResets = TimeFmt.resetsIn(s.sevenDayReset, now),
+            sevenDayResets = TimeFmt.shortResetsIn(s.sevenDayReset, now),
             extras = s.extras.map {
                 ExtraMeter(
                     label = it.label,
                     pct = it.window.utilization.coerceAtLeast(0f).roundToInt(),
-                    resets = TimeFmt.resetsIn(it.window.resetsAtEpochMs, now),
+                    resets = TimeFmt.shortResetsIn(it.window.resetsAtEpochMs, now),
                 )
             },
             stale = (s.isLoggedIn && TimeFmt.isStale(s.fetchedAt, now)) || services.any { it.stale },
@@ -79,8 +92,8 @@ class UsageWidget : GlanceAppWidget() {
     }
 
     companion object {
-        // Wider: room for "resets in" after a percentage, then after a credit figure too.
-        private val FULL_WIDTHS = listOf(180, 260, 320)
+        // Wider: room for "Updated" and short reset times, then for full names and "Resets in".
+        private val FULL_WIDTHS = listOf(180, 260, 340)
         // Taller: room to keep more channel rows in view.
         private val FULL_HEIGHTS = listOf(110, 170, 260, 360)
 

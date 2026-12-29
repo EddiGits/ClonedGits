@@ -64,7 +64,7 @@ ChatGPT, Manus and ElevenLabs sit under the Claude rows. Connect each one in the
 
 | Service | What it shows | How it connects | Where the figure comes from |
 | --- | --- | --- | --- |
-| ChatGPT | Used % of the plan's Work/Codex allowance, per window (5H, 1W) | Sign in on chatgpt.com inside the app | The undocumented endpoint behind ChatGPT's own Usage page |
+| ChatGPT | Used % of the plan's Work/Codex allowance, per window (5-hour, weekly) | Sign in on chatgpt.com inside the app | The undocumented endpoint behind ChatGPT's own Usage page |
 | Manus | Credits left, and the share of the monthly quota used | API key from Settings → Developers | Official API, `usage.availableCredits` |
 | ElevenLabs | Credits left, and the share of the period's quota used | API key with only **User: Read** | Official API, `/v1/user/subscription` |
 

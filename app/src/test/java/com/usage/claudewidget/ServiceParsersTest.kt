@@ -79,9 +79,9 @@ class ServiceParsersTest {
                "additional_rate_limits":[{"limit_name":"Spark","rate_limit":{"primary_window":
                {"used_percent":7,"limit_window_seconds":18000,"reset_at":1798540000},"secondary_window":null}}]}""", now,
         )
-        assertEquals(listOf("ChatGPT 5H", "ChatGPT 1W"), s.meters.map { it.label })
+        assertEquals(listOf("ChatGPT 5-hour", "ChatGPT weekly"), s.meters.map { it.label })
         assertEquals(listOf(12f, 43f), s.meters.map { it.usedPct })
-        assertEquals("pro plan · Spark 5H 7% · extra credits 15", s.detail)
+        assertEquals("pro plan · Spark 5-hour 7% · extra credits 15", s.detail)
     }
 
     @Test fun chatGptSingleWeeklyWindowKeepsItsOwnName() {
@@ -89,7 +89,7 @@ class ServiceParsersTest {
             """{"plan_type":"plus","rate_limit":{"primary_window":{"used_percent":3,
                "limit_window_seconds":604800,"reset_at":1798900000},"secondary_window":null},"credits":null}""", now,
         )
-        assertEquals("ChatGPT 1W", s.meters.single().label)
+        assertEquals("ChatGPT weekly", s.meters.single().label)
     }
 
     @Test fun chatGptWithoutWindowsSaysSo() {
@@ -114,10 +114,11 @@ class ServiceParsersTest {
     }
 
     @Test fun windowNames() {
-        assertEquals("5H", ServiceParsers.windowLabel(18000.0))
-        assertEquals("5H", ServiceParsers.windowLabel(17940.0))
-        assertEquals("1W", ServiceParsers.windowLabel(604800.0))
-        assertEquals("30D", ServiceParsers.windowLabel(2592000.0))
+        assertEquals("5-hour", ServiceParsers.windowLabel(18000.0))
+        assertEquals("5-hour", ServiceParsers.windowLabel(17940.0))
+        assertEquals("weekly", ServiceParsers.windowLabel(604800.0))
+        assertEquals("monthly", ServiceParsers.windowLabel(2592000.0))
+        assertEquals("3-day", ServiceParsers.windowLabel(259200.0))
         assertEquals("", ServiceParsers.windowLabel(null))
     }
 

@@ -17,6 +17,10 @@ object TimeFmt {
         }
     }
 
+    /** The largest unit alone, for the widget: "3d", "5h", "12m". Null when unknown. */
+    fun shortResetsIn(resetEpochMs: Long, now: Long = System.currentTimeMillis()): String? =
+        if (resetEpochMs <= 0L) null else resetsIn(resetEpochMs, now).substringBefore(' ')
+
     /** Snapshot is considered stale once older than ~2 refresh cycles. */
     fun isStale(fetchedAt: Long, now: Long = System.currentTimeMillis()): Boolean {
         if (fetchedAt <= 0L) return true
