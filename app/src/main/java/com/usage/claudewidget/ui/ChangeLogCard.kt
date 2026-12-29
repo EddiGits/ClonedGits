@@ -1,0 +1,50 @@
+package com.usage.claudewidget.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+/** Newest first. Add a version here with each release. */
+private val CHANGES = listOf(
+    "1.5" to listOf(
+        "Three modes: usage, time left, or both",
+        "One Claude row, with an arrow for All models and Fable",
+        "Pop-up with your Claude Code sessions in groups",
+        "Channels in one row, with icons, own names and a plus",
+        "Manus and ElevenLabs as percent used or number left",
+        "ElevenLabs counts 2 million a month; all credits are in the app",
+        "API credits of Claude and ChatGPT",
+        "Choose and rename what the widget shows",
+        "Slim last line with the last check, sessions and settings",
+    ),
+    "1.4" to listOf(
+        "Yellow and red bars, and a green time when a reset is near",
+        "Channel lookup, and no title bar",
+    ),
+)
+
+@Composable
+fun ChangeLogCard() {
+    var open by remember { mutableStateOf(false) }
+    Card(modifier = Modifier.fillMaxWidth().clickable { open = !open }) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(if (open) "What's new ▴" else "What's new in ${CHANGES.first().first} ▾", style = MaterialTheme.typography.titleMedium)
+            if (open) CHANGES.forEach { (version, lines) ->
+                Text(version, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                lines.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
+    }
+}

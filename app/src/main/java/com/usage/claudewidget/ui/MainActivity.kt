@@ -97,6 +97,7 @@ private fun SetupScreen(addChannels: Boolean) {
 
         if (!addChannels) ChannelsCard(signedIn = storage.isLoggedIn, lookNow = false)
         WidgetCard(version)
+        ChangeLogCard()
 
         OutlinedButton(onClick = {
             scope.launch {
