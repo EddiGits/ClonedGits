@@ -254,7 +254,7 @@ class WidgetPreviewTest {
     @Test fun drawBatteryNarrow() = draw("battery-narrow", phone, 180, 480, "82%", "60%")
     @Test @Config(sdk = [34], qualifiers = "+night") fun drawBatteryNight() = draw("battery-night", phone, 340, 480, "82%", "60%")
     @Test fun drawBattery() =
-        draw("battery", phone, 300, 480, "82%", "Battery", "60%", "Ring volume", "Tap for 80%", "ElevenLabs monthly", "Home", "Search in Nova")
+        draw("battery", phone, 300, 480, "82%", "Battery", "60%", "Ringer", "Tap for 80%", "ElevenLabs monthly", "Home", "Search in Nova")
     @Test fun drawBatteryLowAndSilent() =
         draw("battery-low", channels.copy(battery = Battery(8, charging = false), ring = RingVolume(0, RingVolume.Mode.SILENT), updates = listOf("Recipes", "Notes")), 300, 480, "8%", "Silent", "Update Recipes and Notes")
     @Test fun drawTimeMode() = draw(

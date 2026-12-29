@@ -471,7 +471,7 @@ private fun RingTile(ring: RingVolume, low: Int, modifier: GlanceModifier) = Pho
         RingVolume.Mode.SILENT -> R.drawable.ic_bell_off
     },
     ring.text,
-    "Ring volume",
+    "Ringer", // short enough for a tile on a narrow widget
     modifier.clickable(actionRunCallback<SetRingAction>()),
     description = "Tap for ${RingVolume.TAP_PCT}%",
 )
