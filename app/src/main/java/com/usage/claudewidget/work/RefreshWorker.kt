@@ -17,8 +17,9 @@ class RefreshWorker(context: Context, params: WorkerParameters) :
 
     override suspend fun doWork(): Result {
         // Claude and a new version of the app first; the others may take longer.
+        val asked = inputData.getBoolean(ASKED, false) && runAttemptCount == 0
         val result = coroutineScope {
-            val update = async { Updates.checkQuietly(applicationContext) }
+            val update = async { Updates.checkQuietly(applicationContext, asked) }
             UsageRepository(applicationContext).refresh().also {
                 UsageWidget.updateAll(applicationContext)
                 update.await()
@@ -33,5 +34,10 @@ class RefreshWorker(context: Context, params: WorkerParameters) :
             is FetchResult.Success, is FetchResult.NeedsLogin -> Result.success()
             is FetchResult.Soft -> Result.retry() // transient; let WorkManager back off
         }
+    }
+
+    companion object {
+        /** Set when the user pressed refresh, rather than the schedule. */
+        const val ASKED = "asked"
     }
 }

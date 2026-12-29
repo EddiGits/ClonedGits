@@ -93,4 +93,38 @@ class ChannelLinksTest {
         assertEquals(many, ChannelLinks.parse(ChannelLinks.format(many), Int.MAX_VALUE).links)
         assertEquals(12, ChannelLinks.parse(ChannelLinks.format(many)).links.size)
     }
+
+    private val c = "https://claude.ai/messages/chan_Example3"
+    private val three = listOf(ChannelLink("A", a), ChannelLink("B", b), ChannelLink("C", c))
+    private fun names(links: List<ChannelLink>) = links.joinToString("") { it.name }
+
+    @Test fun aChannelMovesToAnyPlace() {
+        assertEquals("BCA", names(ChannelLinks.move(three, a, 2)))
+        assertEquals("CAB", names(ChannelLinks.move(three, c, 0)))
+        assertEquals("ACB", names(ChannelLinks.move(three, b, 2)))
+        assertEquals("BCA", names(ChannelLinks.move(three, a, 99)))
+        assertEquals("ABC", names(ChannelLinks.move(three, a, -1)))
+        assertEquals("ABC", names(ChannelLinks.move(three, "gone", 0)))
+    }
+
+    @Test fun theOrderHoldsForChannelsOnAndOffTheWidget() {
+        val order = ChannelLinks.move(three, c, 0).map { it.url }
+        assertEquals("CAB", names(ChannelLinks.arrange(three, order)))
+        // Only two are on the widget; they keep that same order, with their own names.
+        assertEquals(listOf(ChannelLink("mine", c), ChannelLink("B", b)), ChannelLinks.arrange(listOf(ChannelLink("B", b), ChannelLink("mine", c)), order))
+        // Nothing ordered yet, and a channel that was found later.
+        assertEquals("ABC", names(ChannelLinks.arrange(three, emptyList())))
+        assertEquals("CAB", names(ChannelLinks.arrange(three, listOf(c, a))))
+    }
+
+    @Test fun aDraggedRowLandsPastTheOnesItHalfCovers() {
+        val rows = listOf(100, 100, 40, 100)
+        assertEquals(0, ChannelLinks.dropPlace(rows, 0, 0f))
+        assertEquals(0, ChannelLinks.dropPlace(rows, 0, 50f))
+        assertEquals(1, ChannelLinks.dropPlace(rows, 0, 51f))
+        assertEquals(2, ChannelLinks.dropPlace(rows, 0, 121f))
+        assertEquals(3, ChannelLinks.dropPlace(rows, 0, 9_000f))
+        assertEquals(2, ChannelLinks.dropPlace(rows, 3, -21f))
+        assertEquals(0, ChannelLinks.dropPlace(rows, 3, -9_000f))
+    }
 }

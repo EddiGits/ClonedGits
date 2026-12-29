@@ -80,7 +80,7 @@ ChatGPT publishes no counter for ordinary quick chat messages, so the widget can
 
 The app can look up your Claude Duet channels: it opens `claude.ai/messages` in its own signed-in WebView and reads the channel names and links from the page. This is undocumented and may stop working; you can always paste them, one to a line, as `Name | https://claude.ai/messages/…`.
 
-Tick the channels you want. **Edit** gives one its own name, which can be a single letter or an emoji, or an icon: a ready-made one or your own picture, cropped round. All channels share one row on the widget, and the plus at its end opens this list. Names, icons and pictures are stored only on the phone.
+Tick the channels you want. Drag one by its handle to change the order, which the widget follows at once; the arrows under **Edit** do the same. **Edit** gives one its own name, which can be a single letter or an emoji, or an icon: a ready-made one or your own picture, cropped round. All channels share one row on the widget, and the plus at its end opens this list. Names, icons and pictures are stored only on the phone.
 
 ## 🎨 On the widget
 
@@ -88,7 +88,7 @@ Tick the channels you want. **Edit** gives one its own name, which can be a sing
 - **Show on the widget** in the app picks which services have rows, and **Rename** gives each its own name.
 - Claude has one weekly row. Its arrow opens separate rows for all models and Fable. ElevenLabs has an arrow for all its credits, when some were carried over. An open arrow shows only that service; closing it brings the others back. A 5-hour row appears only for plans that have that limit.
 - A bar keeps its service's color up to 75% used, then turns yellow, and red from 90%. A reset time turns green in its last day (its last hour for a limit of a few hours).
-- The four shortcut buttons can be turned off. The slim last line always shows the last check, the sessions menu and the settings icon.
+- The four shortcut buttons can be turned off. The slim last line always shows the last check with a refresh button beside it, the sessions menu and the settings icon.
 - Figures that are too old say when they are from, in amber.
 
 ## 🗂 Claude Code sessions
@@ -99,7 +99,7 @@ The menu button opens a pop-up over the home screen with your Claude Code sessio
 
 ## ⬆️ Updates
 
-Every refresh, about each 15 minutes, looks at the branch names of this repository. Each version is on a branch `apk-ai-usage-<version>` as `release/AI-Usage-<version>.apk`, so publishing one needs nothing else. When a newer one is there, the widget shows an **Update** button, and the app has one too. A tap downloads it, checks that it is a newer version of this app with the same signature, and installs it. Android asks once to allow installs from AI Usage, and may ask to confirm the update.
+Every refresh, about each 15 minutes or at a tap on a refresh button, looks at the branch names of this repository. Each version is on a branch `apk-ai-usage-<version>` as `release/AI-Usage-<version>.apk`, so publishing one needs nothing else. When a newer one is there, the widget shows an **Update** button, and the app has one too. A tap downloads it, checks that it is a newer version of this app with the same signature, and installs it. Android asks once to allow installs from AI Usage, and may ask to confirm the update.
 
 ## 🧩 Adding a service
 

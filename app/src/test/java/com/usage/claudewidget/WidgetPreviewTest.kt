@@ -6,12 +6,25 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.SystemClock
 import android.util.Log
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
@@ -21,7 +34,10 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.provideContent
 import androidx.test.core.app.ApplicationProvider
+import com.usage.claudewidget.data.ChannelLink
+import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.services.Services
+import com.usage.claudewidget.ui.ChannelRows
 import com.usage.claudewidget.widget.ChannelChip
 import com.usage.claudewidget.widget.DisplayMode
 import com.usage.claudewidget.widget.ExtraMeter
@@ -43,6 +59,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLog
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 /**
  * Draws the real widget with sample figures into app/build/preview, and checks that its rows are
@@ -103,7 +120,7 @@ class WidgetPreviewTest {
 
     @Test fun drawWide() = draw(
         "wide", full, 370, 480,
-        "Checked 6:06 PM", "Claude 5-hour", "Claude weekly",
+        "Checked 6:06 PM", REFRESH, "Claude 5-hour", "Claude weekly",
         "ChatGPT weekly", "Resets in 5d · ", "93%", "Manus monthly", "ElevenLabs monthly", "16%",
     )
     @Test fun drawWithoutBar() =
@@ -186,7 +203,7 @@ class WidgetPreviewTest {
         assertNull(openedRow(withDetails.copy(opened = "manus")))
     }
     @Test fun drawUpdateButton() =
-        draw("update", channels.copy(update = "1.8"), 300, 480, "Update to 1.8", "Checked 6:06 PM")
+        draw("update", channels.copy(update = "1.9"), 300, 480, "Update to 1.9", "Checked 6:06 PM")
     @Test fun drawTimeMode() = draw(
         "mode-time", full.copy(fiveHourPct = null, mode = DisplayMode.TIME, claudeName = "Mine"), 300, 480,
         "Mine weekly", "4d 6h left", "12d 3h left",
@@ -202,7 +219,8 @@ class WidgetPreviewTest {
     @Test fun drawChannels() =
         draw("channels", channels, 370, 480, "Claude weekly", "ElevenLabs monthly", "Home", "Budget")
     @Test fun drawChannelsSmall() = draw("channels-small", channels, 370, 220, "Claude weekly", "Home")
-    @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude", "58%", "ElevenLabs monthly")
+    @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude", "58%", "ElevenLabs monthly", "6:06 PM", REFRESH)
+    @Test fun drawNarrowest() = draw("narrowest", channels, 180, 360, "Claude", "6:06 PM", REFRESH, "Open AI Usage")
     @Test fun drawShort() = draw("short", full, 370, 200, "Claude 5-hour", "31%")
     @Test fun drawNotConnected() =
         draw("not-connected", notConnected, 370, 380, "Claude weekly", "Manus", "Tap to connect")
@@ -256,11 +274,54 @@ class WidgetPreviewTest {
         .takeLast(12)
         .joinToString("\n") { "${it.tag}: ${it.msg} ${it.throwable ?: ""}" }
 
+    /** Every text, and the description of every icon that has room to be seen. */
     private fun texts(view: View): List<String> = when (view) {
         is TextView -> listOf(view.text.toString())
+        is ImageView -> if (view.width == 0) emptyList() else listOfNotNull(view.contentDescription?.toString())
         is ViewGroup -> (0 until view.childCount).flatMap { texts(view.getChildAt(it)) }
         else -> emptyList()
     }
 
-    private companion object { const val SCALE = 3f }
+    /** The app's list of channels, with a finger dragging the first one down past two others. */
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xxhdpi") fun draggingMovesAChannel() {
+        var links by mutableStateOf(listOf("Home", "Projects", "Research", "Budget").map { ChannelLink(it, "https://claude.ai/messages/$it") })
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity.setContent {
+            MaterialTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Column {
+                        ChannelRows(
+                            links, ticked = setOf(links[0].url), icons = mapOf(links[1].url to "\uD83D\uDE80"), editing = null,
+                            onTick = {}, onEdit = {}, onMove = { url, to -> links = ChannelLinks.move(links, url, to) }, editor = {},
+                        )
+                    }
+                }
+            }
+        }
+        fun settle() = org.robolectric.shadows.ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        settle()
+        val view = activity.findViewById<View>(android.R.id.content)
+        val dp = activity.resources.displayMetrics.density
+        val start = SystemClock.uptimeMillis()
+        fun touch(action: Int, y: Float) {
+            val e = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, view.width - 22 * dp, y * dp, 0)
+            view.dispatchTouchEvent(e)
+            e.recycle()
+            settle()
+        }
+        touch(MotionEvent.ACTION_DOWN, 24f)
+        for (y in 34..124 step 10) touch(MotionEvent.ACTION_MOVE, y.toFloat())
+        val bitmap = Bitmap.createBitmap(view.width, (4 * 48 * dp).toInt(), Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File("build/preview").apply { mkdirs() }.resolve("dragging-a-channel.png").outputStream()
+            .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertEquals(listOf("Home", "Projects", "Research", "Budget"), links.map { it.name })
+        touch(MotionEvent.ACTION_UP, 124f)
+        assertEquals(listOf("Projects", "Research", "Home", "Budget"), links.map { it.name })
+    }
+
+    private companion object {
+        const val SCALE = 3f
+        const val REFRESH = "Refresh and look for an app update"
+    }
 }

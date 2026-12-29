@@ -18,6 +18,10 @@ import androidx.compose.ui.unit.dp
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.8" to listOf(
+        "Drag your Claude Duet channels into any order; the widget follows at once",
+        "Refresh button beside the last check; every refresh button also looks for a new version",
+    ),
     "1.7" to listOf(
         "ElevenLabs has an arrow on the widget that opens all its credits",
         "An open arrow shows only that service; close it to see them all",

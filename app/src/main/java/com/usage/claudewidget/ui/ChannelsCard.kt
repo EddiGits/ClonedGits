@@ -75,7 +75,9 @@ fun ChannelsCard(signedIn: Boolean, lookNow: Boolean) {
     var looking by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    fun save(links: List<ChannelLink>) {
+    /** [links] go on the widget. A pasted list also sets the order, as it is written in one. */
+    fun save(links: List<ChannelLink>, inThisOrder: Boolean) {
+        storage.channelOrder = (if (inThisOrder) ChannelLinks.offer(links, offered) else offered).map { it.url }
         // Names stay known for the channels that go off the widget.
         storage.knownChannels = ChannelLinks.offer(links, saved, storage.knownChannels)
         storage.channels = links
@@ -84,6 +86,17 @@ fun ChannelsCard(signedIn: Boolean, lookNow: Boolean) {
         offered = allChannels(storage)
         text = ChannelLinks.format(links)
         message = if (links.isEmpty()) "Channel buttons removed" else "Saved ${links.size}"
+        scope.launch { UsageWidget.updateAll(context) }
+    }
+
+    /** Kept and shown on the widget at once; names, icons and ticks belong to the address, so they come along. */
+    fun move(url: String, to: Int) {
+        val untouched = text == ChannelLinks.format(saved)
+        offered = ChannelLinks.move(offered, url, to)
+        storage.channelOrder = offered.map { it.url }
+        saved = ChannelLinks.arrange(saved, storage.channelOrder)
+        storage.channels = saved
+        if (untouched) text = ChannelLinks.format(saved)
         scope.launch { UsageWidget.updateAll(context) }
     }
 
@@ -133,31 +146,20 @@ fun ChannelsCard(signedIn: Boolean, lookNow: Boolean) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Claude Duet channels", style = MaterialTheme.typography.titleMedium)
 
-            offered.forEach { link ->
-                val on = link.url in ticked
-                fun toggle() {
-                    ticked = if (on) ticked - link.url else ticked + link.url
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable { toggle() },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(checked = on, onCheckedChange = { toggle() })
-                    IconPreview(icons[link.url])
-                    Text(link.name, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { editing = if (editing == link.url) null else link.url }) { Text("Edit") }
-                }
-                if (editing == link.url) {
-                    ChannelEditor(link, icons[link.url], onSave = { name, icon -> edit(link, name, icon) })
-                }
-            }
+            if (offered.size > 1) Text("Drag ≡ to change the order.", style = MaterialTheme.typography.bodySmall)
+            ChannelRows(
+                offered, ticked, icons, editing,
+                onTick = { ticked = if (it in ticked) ticked - it else ticked + it },
+                onEdit = { editing = if (editing == it) null else it },
+                onMove = ::move,
+            ) { link -> ChannelEditor(link, icons[link.url], onSave = { name, icon -> edit(link, name, icon) }) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (offered.isNotEmpty()) {
                     Button(onClick = {
                         val picked = offered.filter { it.url in ticked }
                         if (picked.size > ChannelLinks.MAX) {
                             message = "The widget holds ${ChannelLinks.MAX} at most. Untick ${picked.size - ChannelLinks.MAX}."
-                        } else save(picked)
+                        } else save(picked, inThisOrder = false)
                     }) { Text("Save ticked") }
                 }
                 OutlinedButton(enabled = !looking, onClick = { scope.launch { look() } }) {
@@ -180,7 +182,7 @@ fun ChannelsCard(signedIn: Boolean, lookNow: Boolean) {
             )
             OutlinedButton(onClick = {
                 val parsed = ChannelLinks.parse(text)
-                if (parsed.badLines.isEmpty()) save(parsed.links)
+                if (parsed.badLines.isEmpty()) save(parsed.links, inThisOrder = true)
                 // Nothing is saved, so a half-read list never replaces a good one.
                 else message = "Not saved. Check line ${parsed.badLines.joinToString(", ")}: " +
                     "it needs a name and a claude.ai/messages address, and ${ChannelLinks.MAX} lines are the most."
@@ -189,9 +191,52 @@ fun ChannelsCard(signedIn: Boolean, lookNow: Boolean) {
     }
 }
 
-/** Everything to tick: on the widget now, then named before, then found on claude.ai. */
-private fun allChannels(storage: Storage): List<ChannelLink> =
-    ChannelLinks.offer(storage.channels, storage.knownChannels, storage.foundChannels)
+/** Everything to tick: on the widget now, then named before, then found on claude.ai; or as the user ordered them. */
+private fun allChannels(storage: Storage): List<ChannelLink> = ChannelLinks.arrange(
+    ChannelLinks.offer(storage.channels, storage.knownChannels, storage.foundChannels), storage.channelOrder,
+)
+
+/** One row for each channel, with a handle to drag it by; the arrows beside an open [editor] do the same. */
+@Composable
+internal fun ChannelRows(
+    links: List<ChannelLink>,
+    ticked: Set<String>,
+    icons: Map<String, String>,
+    editing: String?,
+    onTick: (String) -> Unit,
+    onEdit: (String) -> Unit,
+    onMove: (String, Int) -> Unit,
+    editor: @Composable (ChannelLink) -> Unit,
+) {
+    DragColumn(links, idOf = { it.url }, onMove = onMove) { link, handle ->
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f).clickable { onTick(link.url) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = link.url in ticked, onCheckedChange = { onTick(link.url) })
+                    IconPreview(icons[link.url])
+                    Text(link.name, modifier = Modifier.weight(1f))
+                }
+                TextButton(onClick = { onEdit(link.url) }) { Text("Edit") }
+                // An open editor makes its row too tall to drag.
+                if (links.size > 1 && editing == null) Box(
+                    modifier = handle.size(44.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("≡", fontSize = 24.sp) }
+            }
+            if (editing == link.url) {
+                val place = links.indexOf(link)
+                if (links.size > 1) Row(modifier = Modifier.padding(start = 12.dp)) {
+                    TextButton(enabled = place > 0, onClick = { onMove(link.url, place - 1) }) { Text("▲ Move up") }
+                    TextButton(enabled = place < links.lastIndex, onClick = { onMove(link.url, place + 1) }) { Text("▼ Move down") }
+                }
+                editor(link)
+            }
+        }
+    }
+}
 
 @Composable
 private fun IconPreview(icon: String?) {

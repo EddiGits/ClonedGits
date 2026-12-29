@@ -9,6 +9,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.usage.claudewidget.data.Const
 import java.util.concurrent.TimeUnit
 
@@ -31,9 +32,10 @@ object RefreshScheduler {
         )
     }
 
-    /** Manual tap-to-refresh: run once now, ahead of the periodic schedule. */
+    /** Manual tap-to-refresh: run once now, ahead of the periodic schedule. Always looks for an update of the app too. */
     fun refreshNow(context: Context) {
         val work = OneTimeWorkRequestBuilder<RefreshWorker>()
+            .setInputData(workDataOf(RefreshWorker.ASKED to true))
             .setConstraints(networkConstraint)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(

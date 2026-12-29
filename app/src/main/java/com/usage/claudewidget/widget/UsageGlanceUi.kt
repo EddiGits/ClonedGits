@@ -208,7 +208,7 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
         }
         if (s.update != null) UpdateButton(s.update)
         Spacer(GlanceModifier.height(4.dp))
-        Strip(s.updated, openApp)
+        Strip(s.updated, openApp, roomy = width >= WIDE_MIN_WIDTH)
     }
 }
 
@@ -449,33 +449,47 @@ private fun UpdateButton(version: String) {
 
 /** Slim last line, there with or without the rows above it: last check, sessions pop-up, settings. */
 @Composable
-private fun Strip(updated: String?, openApp: Action) {
+private fun Strip(updated: String?, openApp: Action, roomy: Boolean) {
     Row(
         modifier = GlanceModifier.fillMaxWidth().height(22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            updated?.let { "Checked $it" }.orEmpty(),
-            style = TextStyle(color = quiet, fontSize = 11.sp),
-            modifier = GlanceModifier.defaultWeight(),
-            maxLines = 1,
-        )
+        // A narrow widget drops the word, so that the button beside the time always has its room.
+        Row(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+            if (updated != null) Text(
+                if (roomy) "Checked $updated" else updated,
+                style = TextStyle(color = quiet, fontSize = 11.sp),
+                maxLines = 1,
+            )
+            StripIcon(
+                R.drawable.ic_refresh, "Refresh and look for an app update", actionRunCallback<RefreshAction>(),
+                size = 15.dp, width = if (roomy) 34.dp else 26.dp, centered = true,
+            )
+        }
+        val side = if (roomy) 44.dp else 36.dp
         val sessions = Intent(LocalContext.current, SessionsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        StripIcon(R.drawable.ic_menu, "Claude Code sessions", actionStartActivity(sessions))
-        StripIcon(R.drawable.ic_settings, "Open AI Usage", openApp)
+        StripIcon(R.drawable.ic_menu, "Claude Code sessions", actionStartActivity(sessions), width = side)
+        StripIcon(R.drawable.ic_settings, "Open AI Usage", openApp, width = side)
     }
 }
 
 @Composable
-private fun StripIcon(iconRes: Int, contentDescription: String, onTap: Action) {
+private fun StripIcon(
+    iconRes: Int,
+    contentDescription: String,
+    onTap: Action,
+    size: Dp = 17.dp,
+    width: Dp,
+    centered: Boolean = false,
+) {
     Box(
-        modifier = GlanceModifier.size(width = 44.dp, height = 22.dp).clickable(onTap),
-        contentAlignment = Alignment.CenterEnd,
+        modifier = GlanceModifier.size(width = width, height = 22.dp).clickable(onTap),
+        contentAlignment = if (centered) Alignment.Center else Alignment.CenterEnd,
     ) {
         Image(
             provider = ImageProvider(iconRes),
             contentDescription = contentDescription,
-            modifier = GlanceModifier.size(17.dp),
+            modifier = GlanceModifier.size(size),
             colorFilter = ColorFilter.tint(quiet),
         )
     }

@@ -49,6 +49,31 @@ object ChannelLinks {
     fun offer(vararg lists: List<ChannelLink>): List<ChannelLink> =
         lists.asList().flatten().distinctBy { it.url }
 
+    /** [links] in the user's own [order] of addresses; ones that aren't in it yet go last. */
+    fun arrange(links: List<ChannelLink>, order: List<String>): List<ChannelLink> {
+        val place = order.withIndex().associate { (i, url) -> url to i }
+        return links.sortedBy { place[it.url] ?: Int.MAX_VALUE }
+    }
+
+    /** Takes the channel at [url] to place [to], or the nearest one there is. */
+    fun move(links: List<ChannelLink>, url: String, to: Int): List<ChannelLink> {
+        val from = links.indexOfFirst { it.url == url }
+        if (from < 0) return links
+        return links.toMutableList().apply { add(to.coerceIn(0, lastIndex), removeAt(from)) }
+    }
+
+    /** Where a row lands that was dragged [offset] down (or up, below 0): past each row it covers by half. */
+    fun dropPlace(heights: List<Int>, from: Int, offset: Float): Int {
+        var place = from
+        var left = Math.abs(offset)
+        val step = if (offset < 0) -1 else 1
+        while (place + step in heights.indices && left > heights[place + step] / 2f) {
+            place += step
+            left -= heights[place]
+        }
+        return place
+    }
+
     /** A name as it is kept: one line without the separator of the "Name | address" form; empty when nothing is left of it. */
     fun cleanName(name: String): String =
         name.replace(Regex("""[|\s]+"""), " ").trim(*EDGES).let { clean -> letters(clean).take(40).joinToString("") }

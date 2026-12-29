@@ -29,11 +29,12 @@ class ReleaseTest {
 
     @Test fun everyRefreshLooks() {
         val now = 1_798_530_000_000L
-        assertTrue(Updates.isDue(0L, now))
-        assertTrue(Updates.isDue(now - 15 * 60_000L, now))
-        assertTrue(Updates.isDue(now - 2 * 60_000L, now))
-        assertFalse(Updates.isDue(now - 5_000L, now))
-        assertTrue(Updates.isDue(now + 3_600_000L, now)) // the phone's clock was set back
+        assertTrue(Updates.isDue(0L, now, asked = false))
+        assertTrue(Updates.isDue(now - 15 * 60_000L, now, asked = false))
+        assertTrue(Updates.isDue(now - 2 * 60_000L, now, asked = false))
+        assertFalse(Updates.isDue(now - 5_000L, now, asked = false))
+        assertTrue(Updates.isDue(now + 3_600_000L, now, asked = false)) // the phone's clock was set back
+        assertTrue(Updates.isDue(now - 5_000L, now, asked = true)) // a refresh button always looks
     }
 
     @Test fun onlyNewerVersionsAreOffered() {

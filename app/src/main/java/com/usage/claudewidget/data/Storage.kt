@@ -79,6 +79,11 @@ class Storage private constructor(
         get() = ChannelLinks.parse(secure.getString("channels_known", null).orEmpty(), Int.MAX_VALUE).links
         set(v) = secure.edit().putString("channels_known", ChannelLinks.format(v)).apply()
 
+    /** Addresses of all channels, on the widget or not, in the order the user gave them. */
+    var channelOrder: List<String>
+        get() = secure.getString("channel_order", null).orEmpty().lines().filter { it.isNotEmpty() }
+        set(v) = secure.edit().putString("channel_order", v.joinToString("\n")).apply()
+
     /** Icon of each channel by its address: an emoji, or a picture kept by [ChannelImages]. */
     var channelIcons: Map<String, String>
         get() = try {

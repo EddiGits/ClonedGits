@@ -16,11 +16,13 @@ object Updates {
     fun waiting(context: Context): Release? =
         Release.fromText(Storage.get(context).newestRelease)?.takeIf { it.isNewerThan(installed(context)) }
 
-    fun isDue(checkedAt: Long, now: Long): Boolean = now - checkedAt >= AT_LEAST_MS || checkedAt > now
+    /** Always when the user [asked], with any refresh button. */
+    fun isDue(checkedAt: Long, now: Long, asked: Boolean): Boolean =
+        asked || now - checkedAt >= AT_LEAST_MS || checkedAt > now
 
-    /** For the background refresh: silent when it fails. */
-    suspend fun checkQuietly(context: Context) {
-        if (isDue(Storage.get(context).updateCheckedAt, System.currentTimeMillis())) {
+    /** For a refresh of the widget: silent when it fails. */
+    suspend fun checkQuietly(context: Context, asked: Boolean) {
+        if (isDue(Storage.get(context).updateCheckedAt, System.currentTimeMillis(), asked)) {
             try {
                 check(context)
             } catch (e: kotlinx.coroutines.CancellationException) {
