@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Push.listen(this)
         LiveService.sync(this)
+        PhoneLock.dropAdmin(this)
         setContent {
             BlackTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -215,7 +216,7 @@ private fun groups(context: Context, s: Storage, channelsFirst: Boolean): List<S
                     R.drawable.ic_battery, color(R.color.reset_soon),
                 ),
                 SectionInfo(SEARCH, "Search bar", if (s.searchShortcut == null) "Pick Nova's search once" else "Opens Nova's search", R.drawable.ic_search, gray),
-                SectionInfo(LOCK, "Lock button", if (PhoneLock.isAllowed(context)) "Locks the phone" else "Needs Android's okay once", R.drawable.ic_lock, gray),
+                SectionInfo(LOCK, "Lock button", if (PhoneLock.isAllowed(context)) "Locks the phone" else "Off", R.drawable.ic_lock, gray),
             ),
         ),
         SectionGroup(

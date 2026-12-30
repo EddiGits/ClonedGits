@@ -10,6 +10,7 @@ private const val APP = "%app"
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
     "1.17" to listOf(
+        "The lock on the widget no longer asks for the PIN: your fingerprint opens the phone again. Switch it on once in Android's accessibility list",
         "Alert Bars is started when the ring volume gets low or the phone is on vibrate or silent; there is a switch under Battery and ring volume",
     ),
     "1.16" to listOf(

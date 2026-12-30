@@ -302,7 +302,7 @@ class WidgetPreviewTest {
     @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xxhdpi") fun drawChannelsAndLock() {
         val channels = listOf("Home", "Garden", "Recipes", "Budget").map { ChannelLink(it, "https://claude.ai/messages/$it") }
         popUp("channels-pop-up") { ChannelList(channels, mapOf(channels[1].url to "\uD83C\uDF31"), onOpen = {}, onEdit = {}, close = {}) }
-        popUp("lock-pop-up") { LockQuestion(onAllow = {}, close = {}) }
+        popUp("lock-pop-up") { LockQuestion(onAllow = {}, onAppInfo = {}, close = {}) }
     }
 
     private fun popUp(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {

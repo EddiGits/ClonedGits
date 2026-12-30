@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import com.usage.claudewidget.lock.PhoneLock
 import com.usage.claudewidget.update.Push
 import com.usage.claudewidget.work.RefreshScheduler
 
@@ -12,6 +13,7 @@ import com.usage.claudewidget.work.RefreshScheduler
 class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED && intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        PhoneLock.dropAdmin(context)
         LiveService.sync(context)
         RefreshScheduler.ensurePeriodic(context)
         RefreshScheduler.refreshNow(context)

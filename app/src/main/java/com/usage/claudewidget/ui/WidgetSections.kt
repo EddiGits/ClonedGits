@@ -138,18 +138,17 @@ private fun RowIcon(id: String, changed: () -> Unit) {
     }
 }
 
-/** The widget's lock, which needs Android's okay once. [visits] goes up when the user comes back from it. */
+/** The widget's lock, which has to be switched on in Android's settings once. [visits] goes up when the user comes back from it. */
 @Composable
 fun LockSection(visits: Int) {
     val context = LocalContext.current
     var on by remember(visits) { mutableStateOf(PhoneLock.isAllowed(context)) }
     SwitchRow("Lock the phone with the widget's lock", on) {
         if (it) context.startActivity(Intent(context, LockActivity::class.java)) else {
-            PhoneLock.switchOff(context)
-            on = false
+            if (PhoneLock.switchOff()) on = false else runCatching { context.startActivity(PhoneLock.settings()) }
         }
     }
-    Quiet("After a lock from the widget, Android asks for your PIN, pattern or password. Switch this off before you uninstall the app.")
+    Quiet("Your fingerprint opens the phone again. This uses Android's accessibility only to lock, and can't read your screen. A bank or payment app may refuse to open while it's on; switching it off here ends it at once.")
 }
 
 /** What each row shows, and how the days show. */
