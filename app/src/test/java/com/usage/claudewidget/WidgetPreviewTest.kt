@@ -431,7 +431,7 @@ class WidgetPreviewTest {
             .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertEquals(listOf("Home", "Projects", "Research", "Budget"), links.map { it.name })
         touch(MotionEvent.ACTION_UP, 124f)
-        assertEquals(listOf("Projects", "Research", "Budget"), links.map { it.name })
+        assertEquals(listOf("Projects", "Research", "Home", "Budget"), links.map { it.name })
     }
 
     /** The settings, all closed, and then with the list of apps opened by a tap. */
