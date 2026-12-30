@@ -125,11 +125,11 @@ private fun One(
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 22.dp, top = 22.dp, end = 22.dp, bottom = 22.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Face(r, senders, 52.dp, MaterialTheme.colorScheme.background)
-            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(senders.name(r), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
                 Row(Modifier.padding(top = 2.dp)) {
                     Text(r.kind.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = color)
-                    Text(" · ${time(r.at)}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(" · ${time(r.at)}", fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Close(close)

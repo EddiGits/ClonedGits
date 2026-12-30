@@ -16,7 +16,7 @@ import androidx.compose.ui.Modifier
 import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.data.SessionBook
 import com.usage.claudewidget.data.SessionGroup
-import com.usage.claudewidget.ui.BlackTheme
+import com.usage.claudewidget.ui.PopupTheme
 import com.usage.claudewidget.ui.SessionsScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,8 +59,12 @@ class SessionsScreenTest {
 
     @Before fun show() {
         activity = screen.setup().get()
+        draw(dark = true)
+    }
+
+    private fun draw(dark: Boolean) {
         activity.setContent {
-            BlackTheme {
+            PopupTheme(dark) {
                 Surface(Modifier.fillMaxSize()) {
                     SessionsScreen(
                         book, emptyList(), message = null, looking = false, offered = null, onOfferedDone = {},
@@ -117,6 +121,12 @@ class SessionsScreenTest {
         touch(MotionEvent.ACTION_UP, 195)
         assertEquals(garden.url, opened)
         assertEquals(start, book)
+    }
+
+    @Test fun aLightPhoneHasLightSessions() {
+        draw(dark = false)
+        val corner = picture("sessions-light").getPixel(view.width / 2, view.height - 4)
+        assertEquals(android.graphics.Color.WHITE, corner)
     }
 
     @Test fun aTapOnAGroupClosesIt() {

@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,12 +17,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.usage.claudewidget.ui.Glow
+import com.usage.claudewidget.ui.PopupTheme
+import com.usage.claudewidget.ui.glow
 
 /** The pop-up of [EndAlerts], in the middle of the screen. */
 class EndAlertActivity : ComponentActivity() {
@@ -34,9 +36,9 @@ class EndAlertActivity : ComponentActivity() {
         val ends = intent.getLongArrayExtra(ENDS) ?: LongArray(0)
         EndAlerts.markShown(this, ids.zip(ends.toList()).toMap())
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            PopupTheme {
                 Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
-                    Surface(modifier = Modifier.fillMaxWidth(0.9f), shape = RoundedCornerShape(24.dp)) {
+                    Surface(modifier = Modifier.fillMaxWidth(0.9f), shape = RoundedCornerShape(28.dp)) {
                         EndsSoon(lines, close = { finish() })
                     }
                 }
@@ -59,8 +61,8 @@ class EndAlertActivity : ComponentActivity() {
 
 @Composable
 internal fun EndsSoon(lines: List<String>, close: () -> Unit) {
-    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Use it before it ends", style = MaterialTheme.typography.titleLarge)
+    Column(Modifier.glow(Glow.ALERT).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Use it before it ends", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         lines.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
         Button(onClick = close, modifier = Modifier.fillMaxWidth()) { Text("Got it") }
     }

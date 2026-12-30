@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <corners android:radius="22dp" />
+    <!-- Strong enough on a light and on a dark widget, and under white words. -->
+    <gradient android:angle="315" android:endColor="#FFC20D29" android:startColor="#FFEB2F3D" />
+</shape>

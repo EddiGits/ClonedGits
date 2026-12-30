@@ -3,10 +3,13 @@ package com.usage.claudewidget.widget
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.LruCache
 import com.usage.claudewidget.R
@@ -20,9 +23,11 @@ enum class DayMarks { STROKES, DOTS, OFF }
  * and the ring of what is used. Drawn as pictures, since a widget has no parts like these.
  */
 object RowArt {
-    const val ICON_DP = 30
-    const val RING_DP = 34
-    const val LINE_HEIGHT_DP = 6
+    const val ICON_DP = 32
+    const val RING_DP = 36
+    /** With the room for the dot around the line, which is [BAR_DP] high. */
+    const val LINE_HEIGHT_DP = 14
+    private const val BAR_DP = 7f
 
     /** Closer together than this, the days would only blur the line. */
     private const val MIN_DAY_DP = 4f
@@ -48,27 +53,51 @@ object RowArt {
     fun days(parts: Int?, widthDp: Float): List<Float> =
         if (parts == null || parts < 2 || widthDp / parts < MIN_DAY_DP) emptyList() else (1 until parts).map { it / parts.toFloat() }
 
-    /** [gonePct] of the period is over; null leaves the line empty. */
+    /** Brighter and deeper than [color], for a color that runs along a line or a ring. */
+    private fun light(color: Int) = shade(color, saturation = 0.72f, value = 1.12f)
+    private fun deep(color: Int) = shade(color, saturation = 1.18f, value = 0.94f)
+
+    private fun shade(color: Int, saturation: Float, value: Float): Int {
+        val hsv = FloatArray(3).also { Color.colorToHSV(color, it) }
+        hsv[1] = (hsv[1] * saturation).coerceIn(0f, 1f)
+        hsv[2] = (hsv[2] * value).coerceIn(0f, 1f)
+        return Color.HSVToColor(hsv)
+    }
+
+    /** [gonePct] of the period is over, up to a white dot; null leaves the line empty. */
     fun line(context: Context, gonePct: Int?, parts: Int?, marks: DayMarks, color: Int, widthDp: Float): Bitmap {
         val s = scale(context, 2.5f)
         val w = (widthDp * s).roundToInt().coerceAtLeast(8)
         val h = (LINE_HEIGHT_DP * s).roundToInt()
         return cached("line", gonePct, parts, marks, color, w = w, h = h) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = TRACK }
-            val r = h / 2f
-            drawRoundRect(0f, 0f, w.toFloat(), h.toFloat(), r, r, paint)
-            if (gonePct != null && gonePct > 0) {
-                paint.color = color
-                drawRoundRect(0f, 0f, (w * gonePct / 100f).coerceIn(h.toFloat(), w.toFloat()), h.toFloat(), r, r, paint)
+            val y = h / 2f
+            val r = BAR_DP * s / 2
+            val dot = 4.4f * s
+            // The dot stays whole at both ends.
+            val end = gonePct?.let { (w * it / 100f).coerceIn(h / 2f, maxOf(h / 2f, w - h / 2f)) }
+            drawRoundRect(0f, y - r, w.toFloat(), y + r, r, r, paint)
+            if (end != null) {
+                paint.color = 0xFF000000.toInt()
+                paint.shader = LinearGradient(0f, 0f, end, 0f, deep(color), light(color), Shader.TileMode.CLAMP)
+                drawRoundRect(0f, y - r, end, y + r, r, r, paint)
+                paint.shader = null
             }
             if (marks != DayMarks.OFF) {
                 // Cut out, so that the widget behind shows through by day and by night.
                 paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
                 days(parts, widthDp).forEach { share ->
                     val x = w * share
-                    if (marks == DayMarks.DOTS) drawCircle(x, r, 1.4f * s, paint)
-                    else drawRect(x - 0.75f * s, 0f, x + 0.75f * s, h.toFloat(), paint)
+                    if (marks == DayMarks.DOTS) drawCircle(x, y, 1.4f * s, paint)
+                    else drawRect(x - 0.6f * s, y - r, x + 0.6f * s, y + r, paint)
                 }
+                paint.xfermode = null
+            }
+            if (end != null) {
+                paint.color = (light(color) and 0xFFFFFF) or 0x59000000
+                drawCircle(end, y, h / 2f, paint)
+                paint.color = 0xFFFFFFFF.toInt()
+                drawCircle(end, y, dot, paint)
             }
         }
     }
@@ -78,7 +107,7 @@ object RowArt {
         val size = (RING_DP * scale(context)).roundToInt()
         val ink = context.getColor(R.color.widget_text)
         return cached("ring", usedPct, color, ink, w = size, h = size) {
-            val width = size * 0.105f
+            val width = size * 0.115f
             val edge = RectF(width / 2, width / 2, size - width / 2, size - width / 2)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
@@ -88,7 +117,8 @@ object RowArt {
             }
             drawOval(edge, paint)
             if (usedPct > 0) {
-                paint.color = color
+                paint.color = 0xFF000000.toInt()
+                paint.shader = LinearGradient(0f, 0f, size.toFloat(), size.toFloat(), light(color), deep(color), Shader.TileMode.CLAMP)
                 drawArc(edge, -90f, Gauge.sweep(usedPct), false, paint)
             }
             val figure = usedPct.toString()
@@ -136,7 +166,9 @@ object RowArt {
         val size = 96
         val letter = name.trim().take(1).uppercase()
         return cached("letter", letter, color, w = size, h = size) {
-            drawCircle(size / 2f, size / 2f, size / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+            drawCircle(size / 2f, size / 2f, size / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, size.toFloat(), size.toFloat(), light(color), deep(color), Shader.TileMode.CLAMP)
+            })
             text(letter, size / 2f, size / 2f, size * 0.5f, INK)
         }
     }

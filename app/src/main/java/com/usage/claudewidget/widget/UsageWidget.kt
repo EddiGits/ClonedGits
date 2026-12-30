@@ -1,13 +1,16 @@
 package com.usage.claudewidget.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceTheme
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
@@ -34,12 +37,15 @@ class UsageWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(
         setOf(
             DpSize(60.dp, 60.dp),    // Compact (~1x1)
-        ) + FULL_WIDTHS.flatMap { w -> FULL_HEIGHTS.map { h -> DpSize(w.dp, h.dp) } }
+        ) + FULL_WIDTHS.flatMap { w -> FULL_HEIGHTS.map { h -> DpSize(w.dp, h.dp) } } +
+            // High enough for all rows; wider ones look the same there, so one is enough.
+            DpSize(280.dp, ROOMY_MIN_HEIGHT)
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val known = shown.value
         val first = known ?: read(context)
+        val widgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         coroutineScope {
             // What is known shows at once; whatever changed since then follows.
             if (known != null) launch { read(context) }
@@ -47,7 +53,9 @@ class UsageWidget : GlanceAppWidget() {
                 // Collected here, so that a change shows at once while the widget's session is still
                 // open; Glance alone would keep the content it drew when that session started.
                 val state = shown.collectAsState().value ?: first
-                GlanceTheme { UsageWidgetContent(state) }
+                val resizes = resized.collectAsState().value
+                val real = remember(resizes) { realSize(context, widgetId) }
+                GlanceTheme { UsageWidgetContent(state, real = real) }
             }
         }
     }
@@ -63,6 +71,20 @@ class UsageWidget : GlanceAppWidget() {
 
         /** What the widget shows, shared by all its sizes and kept while the app runs. */
         private val shown = MutableStateFlow<WidgetState?>(null)
+
+        /** Goes up with each widget that gets another size. */
+        private val resized = MutableStateFlow(0)
+
+        fun onResized() = resized.update { it + 1 }
+
+        /** What the home screen says it gives the widget upright, or null when it doesn't. */
+        private fun realSize(context: Context, widgetId: Int): DpSize? {
+            val options = AppWidgetManager.getInstance(context)?.getAppWidgetOptions(widgetId) ?: return null
+            // Upright, a widget has its smallest width and its largest height.
+            val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+            return if (width > 0 && height > 0) DpSize(width.dp, height.dp) else null
+        }
 
         private suspend fun read(context: Context): WidgetState = withContext(Dispatchers.IO) {
             val fresh = StateReader.readState(context)

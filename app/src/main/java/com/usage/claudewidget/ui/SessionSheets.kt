@@ -48,7 +48,7 @@ import com.usage.claudewidget.data.SessionBook
 internal fun SheetCard(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.padding(8.dp).fillMaxWidth().heightIn(max = 620.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(26.dp))
             .quietTap {}
             .verticalScroll(rememberScrollState())
             .padding(bottom = 10.dp),
@@ -134,7 +134,7 @@ private fun SessionOptions(
     Title(session.name)
     Text(
         listOfNotNull(group, book.otherName(session)?.let { "In Claude: $it" }).joinToString(" · "),
-        fontSize = 13.sp, color = book.colorOf(group), modifier = Modifier.padding(horizontal = 18.dp),
+        fontSize = 13.sp, color = book.colorOf(group).onScreen(), modifier = Modifier.padding(horizontal = 18.dp),
     )
     Note("Move to")
     GroupChips(book, except = group, onNew = { go(Sheet.NewGroup(setOf(url))) }) { onChange(book.move(url, it), "Moved to $it") }

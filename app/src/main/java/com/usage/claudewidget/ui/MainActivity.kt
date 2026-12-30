@@ -115,6 +115,7 @@ private fun SetupScreen(addChannels: Boolean, visits: Int) {
 
     Column(
         modifier = Modifier.fillMaxSize()
+            .glow(Glow.SETTINGS)
             .safeDrawingPadding() // clear of the system bars and the keyboard
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 20.dp),
@@ -148,7 +149,7 @@ private fun SetupScreen(addChannels: Boolean, visits: Int) {
 @Composable
 internal fun Header(name: String, line: String) {
     Column(Modifier.padding(start = 6.dp, bottom = 4.dp)) {
-        Text(name, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text(name, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
         Text(line, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

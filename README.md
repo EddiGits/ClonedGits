@@ -97,6 +97,7 @@ Tick the channels you want. Drag one by its handle to change the order; the arro
 - When the ring volume gets low or muted, the same service wakes [Alert Bars](https://github.com/EddiGits/low-battery-indication-app), where that is on the phone, so that its bar shows over the screen. Android tells no app whether another one's service runs, so it is woken at each such change; if it runs already, it only looks at the volume again. This has a switch.
 - The search bar opens Nova Launcher's search. Nova documents no address for it, so the first tap opens Nova's own list of shortcuts, and **App search** is picked there once.
 - Figures that are too old say when they are from, in amber.
+- The widget and its pop-ups are dark or light with the phone; the settings are always black. On a widget high enough for all rows, the rows share the height that is left. For that the widget asks the home screen for its size, and keeps to the usual spacing where the answer makes no sense.
 
 ## ⏰ Reminders
 

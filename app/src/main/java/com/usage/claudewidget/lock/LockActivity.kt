@@ -25,20 +25,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.usage.claudewidget.R
-import com.usage.claudewidget.ui.BlackTheme
+import com.usage.claudewidget.ui.Glow
+import com.usage.claudewidget.ui.PopupTheme
+import com.usage.claudewidget.ui.glow
+import androidx.compose.ui.unit.sp
 
 /** Says once what to switch on for the widget's lock. */
 class LockActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            BlackTheme {
+            PopupTheme {
                 Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
                     Surface(
-                        modifier = Modifier.fillMaxWidth(0.9f), shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth(0.9f), shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.background,
                     ) {
                         LockQuestion(
                             onAllow = { open(PhoneLock.settings()) },
@@ -68,10 +72,10 @@ class LockActivity : ComponentActivity() {
 internal fun LockQuestion(onAllow: () -> Unit, onAppInfo: () -> Unit, close: () -> Unit) {
     val app = stringResource(R.string.app_name)
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier.glow(Glow.SETTINGS).verticalScroll(rememberScrollState()).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Lock the phone from the widget", style = MaterialTheme.typography.titleLarge)
+        Text("Lock the phone from the widget", fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
         if (PhoneLock.isPossible) {
             Text("Switch on $app in Android's accessibility list. On some phones it's under Installed or Downloaded apps.")
             Text("Your fingerprint opens the phone again. This can only lock; it can't read your screen.")

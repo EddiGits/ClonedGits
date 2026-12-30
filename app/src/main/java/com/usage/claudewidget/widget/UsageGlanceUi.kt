@@ -2,6 +2,7 @@ package com.usage.claudewidget.widget
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -121,21 +122,27 @@ data class ExtraMeter(
     val resets: ResetTime?,
 )
 
-private val EDGE = 16.dp
+private val EDGE = 14.dp
 private val COMPACT_MAX_WIDTH = 130.dp
 private val WIDE_MIN_WIDTH = 280.dp
 private val FULL_TEXT_MIN_WIDTH = 340.dp
-private val STRIP_HEIGHT = 30.dp
 
 /** From here on the list keeps room above the phone's lines and two rows of buttons. */
-internal val TALL_MIN_HEIGHT = 230.dp
+internal val TALL_MIN_HEIGHT = 250.dp
+
+/** From here on the rows can share the height that is there, instead of leaving a gap below them. */
+internal val ROOMY_MIN_HEIGHT = 440.dp
+private val LOW_ROW = 40.dp
+private val HIGH_ROW = 84.dp
+private val PANEL_PADDING = 8.dp
+private val TILE_HEIGHT = 64.dp
 private val TWO_TILES_MIN_WIDTH = 240.dp
 
 /** Just enough for "100%" beside a tile that warns. */
-private val CALM_TILE = 118.dp
-private val ICON_CELL = 38.dp
+private val CALM_TILE = 122.dp
+private val ICON_CELL = 40.dp
 private val DAYS_WIDTH = 34.dp
-private val ROW_GAP = 8.dp
+private val ROW_GAP = 6.dp
 
 /**
  * Shortcut chips at the bottom of the Full layout.
@@ -160,13 +167,16 @@ private val SHORTCUTS = listOf(
 // Colors come from resources so they auto-adapt to light/dark via values-night.
 private val accent = ColorProvider(R.color.accent)
 private fun barTrack() = ColorProvider(R.color.bar_track)
-private val background = ColorProvider(R.color.widget_background)
 private val strong = ColorProvider(R.color.widget_text)
 private val quiet = ColorProvider(R.color.widget_text_quiet)
 
-/** [scrolls] is false only for drawing pictures in tests, where Android leaves widget lists empty. */
+/**
+ * [scrolls] is false only for drawing pictures in tests, where Android leaves widget lists empty.
+ * [real] is the size that the home screen gives the widget, as [LocalSize] is only the nearest of the
+ * sizes that are drawn.
+ */
 @Composable
-fun UsageWidgetContent(state: WidgetState, scrolls: Boolean = true) {
+fun UsageWidgetContent(state: WidgetState, scrolls: Boolean = true, real: DpSize? = null) {
     val size = LocalSize.current
     val compact = size.width < COMPACT_MAX_WIDTH
     val context = LocalContext.current
@@ -180,57 +190,80 @@ fun UsageWidgetContent(state: WidgetState, scrolls: Boolean = true) {
         actionRunCallback<RefreshAction>()
     }
 
-    Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .background(background)
-            .cornerRadius(20.dp)
-            .padding(if (compact) 8.dp else EDGE)
-            .clickable(tap),
-    ) {
-        when {
-            signInOnly -> SignInPrompt(compact)
-            !state.hasData && !state.anyService -> Loading(compact)
-            compact -> if (state.hasData || !state.showClaude) CompactLayout(state) else Loading(compact)
-            else -> FullLayout(state, size.width, size.height, scrolls)
+    Box(modifier = GlanceModifier.fillMaxSize().cornerRadius(28.dp)) {
+        Backdrop(R.drawable.widget_backdrop)
+        Box(modifier = GlanceModifier.fillMaxSize().padding(if (compact) 8.dp else EDGE).clickable(tap)) {
+            when {
+                signInOnly -> SignInPrompt(compact)
+                !state.hasData && !state.anyService -> Loading(compact)
+                compact -> if (state.hasData || !state.showClaude) CompactLayout(state) else Loading(compact)
+                else -> FullLayout(state, size, real?.takeIf { it.isLike(size) } ?: size, scrolls)
+            }
+            // In the Full layout each row with old figures says so itself.
+            if (state.stale && compact && !signInOnly) StaleDot()
         }
-        // In the Full layout each row with old figures says so itself.
-        if (state.stale && compact && !signInOnly) StaleDot()
     }
 }
 
+/** Whether a home screen that says this shows the picture drawn for [drawn]; some say nonsense, or nothing. */
+internal fun DpSize.isLike(drawn: DpSize): Boolean =
+    width >= drawn.width && width <= drawn.width * 1.8f && height >= drawn.height && height <= drawn.height * 1.8f
+
+/** Fills the box it is in, from edge to edge. */
 @Composable
-private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) {
+private fun Backdrop(res: Int) = Image(
+    provider = ImageProvider(res),
+    contentDescription = null,
+    modifier = GlanceModifier.fillMaxSize(),
+    contentScale = ContentScale.FillBounds,
+)
+
+/** [size] decides what is shown, and [real] how it is laid out. */
+@Composable
+private fun FullLayout(s: WidgetState, size: DpSize, real: DpSize, scrolls: Boolean) {
+    val width = size.width
     // On a short widget the phone's own lines go to the end of the list, so the figures keep their room.
-    val tall = height >= TALL_MIN_HEIGHT
+    val tall = size.height >= TALL_MIN_HEIGHT
     val inner = width - EDGE * 2
-    val phone = s.battery != null || s.ring != null
+    val phone = listOfNotNull(s.battery, s.ring).size
     val openApp = actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))
+    // The rows are on a card of their own where there's room for its edges.
+    val panel = tall && width >= WIDE_MIN_WIDTH
+    val room = real.width - EDGE * 2 - if (panel) PANEL_PADDING * 2 else 0.dp
+    val usage = usageRows(s, width, room, openApp)
+    val rows = usage + if (phone > 0 && !tall) listOf(@Composable { _: GlanceModifier -> PhoneLines(s, inner) }) else emptyList()
+
+    // What the rows can share once all the rest has its place.
+    val tileRows = if (phone == 2 && inner < TWO_TILES_MIN_WIDTH) 2 else minOf(phone, 1)
+    val rest = EDGE * 2 + PANEL_PADDING * 2 + (TILE_HEIGHT + 8.dp) * tileRows + (if (s.bottomBar) 40.dp else 0.dp) +
+        (if (s.updates.isNotEmpty()) 44.dp else 0.dp) + 8.dp + stripHeight(width) * 2 + 6.dp
+    val each = (real.height - rest) / rows.size.coerceAtLeast(1)
+    val shares = panel && size.height >= ROOMY_MIN_HEIGHT && s.mode == DisplayMode.BOTH && rows.size <= 10 && each >= LOW_ROW && each <= HIGH_ROW
+
     Column(modifier = GlanceModifier.fillMaxSize()) {
-        val rows = buildList {
-            addAll(usageRows(s, width, openApp))
-            if (phone && !tall) add { PhoneLines(s, inner) }
-        }
-        if (scrolls) {
-            // A list, so a small widget scrolls instead of cutting services off.
-            LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-                items(rows) { row -> row() }
-            }
-        } else {
-            Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-                rows.forEach { row -> row() }
+        Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+            if (panel) Backdrop(R.drawable.card)
+            val inside = GlanceModifier.fillMaxSize().padding(if (panel) PANEL_PADDING else 0.dp)
+            when {
+                shares -> Column(modifier = inside) { rows.forEach { row -> row(GlanceModifier.defaultWeight()) } }
+                // A list, so a small widget scrolls instead of cutting services off.
+                scrolls -> LazyColumn(modifier = inside) { items(rows) { row -> row(GlanceModifier) } }
+                else -> Column(modifier = inside) { rows.forEach { row -> row(GlanceModifier) } }
             }
         }
-        if (phone && tall) PhoneLines(s, inner)
+        if (phone > 0 && tall) {
+            Spacer(GlanceModifier.height(8.dp))
+            PhoneLines(s, inner)
+        }
         if (s.bottomBar) {
             Spacer(GlanceModifier.height(8.dp))
             BottomBar()
         }
         if (s.updates.isNotEmpty()) UpdateButton(updateText(s.updates, inner.value - 24f))
-        Spacer(GlanceModifier.height(6.dp))
+        Spacer(GlanceModifier.height(8.dp))
         if (tall) {
             TimeRow(s.updated, width)
-            Spacer(GlanceModifier.height(4.dp))
+            Spacer(GlanceModifier.height(6.dp))
             LastRow(s, openApp, width)
         } else OnlyRow(s, openApp, width)
     }
@@ -266,7 +299,7 @@ internal fun openedRow(s: WidgetState): String? = s.opened?.takeIf { id ->
 }
 
 /** Claude's rows, then those of every other service, each with its own tap action. */
-private fun usageRows(s: WidgetState, width: Dp, openApp: Action): List<@Composable () -> Unit> {
+private fun usageRows(s: WidgetState, width: Dp, inner: Dp, openApp: Action): List<@Composable (GlanceModifier) -> Unit> {
     val opened = openedRow(s)
     val claude = if (opened == null || opened == UsageWidget.CLAUDE) claudeRows(s, width, openApp, opened != null) else emptyList()
     val rows = claude + s.services.filter { opened == null || it.id == opened }.flatMap { service ->
@@ -291,15 +324,17 @@ private fun usageRows(s: WidgetState, width: Dp, openApp: Action): List<@Composa
             }
         }
     }
-    val room = width.value - EDGE.value * 2
+    val room = inner.value
     // The same wording in every row: the long one only where all of them have the space.
     val long = rows.all { it.message != null || textWidth(it, "Resets in ") <= room }
     return rows.map { row ->
-        @Composable {
+        @Composable { modifier: GlanceModifier ->
             when {
-                s.mode == DisplayMode.BOTH && row.id.isNotEmpty() -> ListRow(row.onTap, gap = ROW_GAP) { IconRow(row, s, room) }
-                row.message != null -> ListRow(row.onTap) { MessageRow(row.name, row.message) }
-                else -> ListRow(row.onTap) { MeterRow(row, s.mode, room, long, s.timeRed) }
+                // Without a height of its own to fill, a row keeps a gap to the next one.
+                s.mode == DisplayMode.BOTH && row.id.isNotEmpty() ->
+                    ListRow(row.onTap, modifier, gap = if (modifier == GlanceModifier) ROW_GAP else 0.dp) { IconRow(row, s, room) }
+                row.message != null -> ListRow(row.onTap, modifier) { MessageRow(row.name, row.message) }
+                else -> ListRow(row.onTap, modifier) { MeterRow(row, s.mode, room, long, s.timeRed) }
             }
         }
     }
@@ -359,8 +394,8 @@ private fun textWidth(row: UsageRow, before: String): Float {
 
 /** List entries need their own tap action; a tap on one doesn't reach the widget behind it. */
 @Composable
-private fun ListRow(onTap: Action, gap: Dp = 16.dp, content: @Composable () -> Unit) {
-    Box(modifier = GlanceModifier.fillMaxWidth().padding(bottom = gap).clickable(onTap)) {
+private fun ListRow(onTap: Action, modifier: GlanceModifier, gap: Dp = 16.dp, content: @Composable () -> Unit) {
+    Box(modifier = modifier.fillMaxWidth().padding(bottom = gap).clickable(onTap), contentAlignment = Alignment.CenterStart) {
         content()
     }
 }
@@ -392,14 +427,17 @@ private fun PhoneLines(s: WidgetState, inner: Dp) {
     }
     if (tiles.size == 2 && inner >= TWO_TILES_MIN_WIDTH) {
         fun part(warns: Boolean, other: Boolean, rest: GlanceModifier) = if (other && !warns) GlanceModifier.width(CALM_TILE) else rest
-        Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Row(modifier = GlanceModifier.fillMaxWidth()) {
             tiles[0](part(batteryWarns, ringWarns, GlanceModifier.defaultWeight()))
             Spacer(GlanceModifier.width(10.dp))
             tiles[1](part(ringWarns, batteryWarns, GlanceModifier.defaultWeight()))
         }
     } else {
         Column(modifier = GlanceModifier.fillMaxWidth()) {
-            tiles.forEach { tile -> Box(modifier = GlanceModifier.padding(bottom = 6.dp)) { tile(GlanceModifier.fillMaxWidth()) } }
+            tiles.forEachIndexed { i, tile ->
+                if (i > 0) Spacer(GlanceModifier.height(8.dp))
+                tile(GlanceModifier.fillMaxWidth())
+            }
         }
     }
 }
@@ -445,32 +483,29 @@ private fun PhoneTile(
 ) {
     // A word such as Vibrate is wider than a figure.
     val word = figure.length > 4
-    Row(
-        modifier = modifier.background(ColorProvider(if (warns) R.color.warning else R.color.tile)).cornerRadius(20.dp).padding(9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Image(
-            // A full ring when it warns, as the little that is left would hardly show.
-            provider = ImageProvider(Gauge.draw(LocalContext.current, if (warns) 100 else pct, if (warns) Gauge.Tone.WHITE else tone, iconRes)),
-            contentDescription = description,
-            modifier = GlanceModifier.size(Gauge.SIZE_DP.dp),
-        )
-        Column(modifier = GlanceModifier.padding(start = 9.dp)) {
-            Text(
-                figure,
-                // As high as the bigger figure beside it, so that two red tiles are level.
-                modifier = GlanceModifier.padding(vertical = if (warns && word) 3.3.dp else 0.dp),
-                style = TextStyle(
-                    color = if (warns) ColorProvider(R.color.on_warning) else strong, fontWeight = FontWeight.Bold,
-                    fontSize = if (warns) (if (word) 18.sp else 23.sp) else if (word) 15.sp else 19.sp,
-                ),
-                maxLines = 1,
+    val words = if (warns) ColorProvider(R.color.on_warning) else null
+    Box(modifier = modifier.height(TILE_HEIGHT)) {
+        Backdrop(if (warns) R.drawable.tile_warning else if (tone == Gauge.Tone.GREEN) R.drawable.tile_green else R.drawable.tile_blue)
+        Row(modifier = GlanceModifier.fillMaxSize().padding(start = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                // A full ring when it warns, as the little that is left would hardly show.
+                provider = ImageProvider(Gauge.draw(LocalContext.current, if (warns) 100 else pct, if (warns) Gauge.Tone.WHITE else tone, iconRes)),
+                contentDescription = description,
+                modifier = GlanceModifier.size(Gauge.SIZE_DP.dp),
             )
-            Text(
-                label,
-                style = TextStyle(color = if (warns) ColorProvider(R.color.on_warning) else quiet, fontSize = if (warns) 12.sp else 11.sp),
-                maxLines = 1,
-            )
+            Column(modifier = GlanceModifier.padding(start = 9.dp)) {
+                Text(
+                    figure,
+                    // As high as the bigger figure beside it, so that two red tiles are level.
+                    modifier = GlanceModifier.padding(vertical = if (warns && word) 3.3.dp else 0.dp),
+                    style = TextStyle(
+                        color = words ?: strong, fontWeight = FontWeight.Bold,
+                        fontSize = if (warns) (if (word) 18.sp else 23.sp) else if (word) 15.sp else 20.sp,
+                    ),
+                    maxLines = 1,
+                )
+                Text(label, style = TextStyle(color = words ?: quiet, fontSize = if (warns) 12.sp else 11.sp), maxLines = 1)
+            }
         }
     }
 }
@@ -501,11 +536,8 @@ private fun BottomBar() {
 private fun UpdateButton(text: String) {
     val open = Intent(LocalContext.current, UpdateActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp)) {
-        Box(
-            modifier = GlanceModifier.fillMaxWidth().height(34.dp).background(accent).cornerRadius(17.dp)
-                .clickable(actionStartActivity(open)),
-            contentAlignment = Alignment.Center,
-        ) {
+        Box(modifier = GlanceModifier.fillMaxWidth().height(36.dp).clickable(actionStartActivity(open)), contentAlignment = Alignment.Center) {
+            Backdrop(R.drawable.pill_accent)
             Text(
                 text,
                 style = TextStyle(color = ColorProvider(R.color.on_accent), fontWeight = FontWeight.Bold, fontSize = 14.sp),
@@ -517,136 +549,160 @@ private fun UpdateButton(text: String) {
 
 /** Last check and refresh on the left, the two lists on the right. */
 @Composable
-private fun TimeRow(updated: String?, width: Dp) = Row(
-    modifier = GlanceModifier.fillMaxWidth().height(STRIP_HEIGHT),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    TimeAndRefresh(updated)
-    Spacer(GlanceModifier.defaultWeight())
-    Lists(sideWidth(width))
+private fun TimeRow(updated: String?, width: Dp) {
+    val height = stripHeight(width)
+    Row(modifier = GlanceModifier.fillMaxWidth().height(height), verticalAlignment = Alignment.CenterVertically) {
+        TimeAndRefresh(updated, height, small = width < WIDE_MIN_WIDTH)
+        Spacer(GlanceModifier.defaultWeight())
+        Lists(sideWidth(width), height)
+    }
 }
 
 /** The end of the widget: the search bar, as wide as the buttons beside it leave it. */
 @Composable
-private fun LastRow(s: WidgetState, openApp: Action, width: Dp) = Row(
-    modifier = GlanceModifier.fillMaxWidth().height(STRIP_HEIGHT),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    Box(modifier = GlanceModifier.defaultWeight()) { SearchBar(labeled = width >= WIDE_MIN_WIDTH) }
-    if (s.editButton) EditIcon(s.editChat, sideWidth(width))
-    SettingsAndLock(openApp, sideWidth(width))
+private fun LastRow(s: WidgetState, openApp: Action, width: Dp) {
+    val height = stripHeight(width)
+    val side = sideWidth(width)
+    Row(modifier = GlanceModifier.fillMaxWidth().height(height), verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = GlanceModifier.defaultWeight()) { SearchBar(labeled = width >= WIDE_MIN_WIDTH, height) }
+        if (s.editButton) EditIcon(s.editChat, side, height)
+        SettingsAndLock(openApp, side, height)
+    }
 }
 
 /** Both rows in one, on a widget too low for two; what doesn't fit beside the rest gives way. */
 @Composable
-private fun OnlyRow(s: WidgetState, openApp: Action, width: Dp) = Row(
-    modifier = GlanceModifier.fillMaxWidth().height(STRIP_HEIGHT),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    val side = if (width >= FULL_TEXT_MIN_WIDTH) 30.dp else sideWidth(width) - 4.dp
-    TimeAndRefresh(s.updated.takeIf { width >= FULL_TEXT_MIN_WIDTH })
-    Box(modifier = GlanceModifier.defaultWeight()) { SearchBar(labeled = false) }
-    Lists(side)
-    if (s.editButton && width >= WIDE_MIN_WIDTH) EditIcon(s.editChat, side)
-    SettingsAndLock(openApp, side)
+private fun OnlyRow(s: WidgetState, openApp: Action, width: Dp) {
+    val height = stripHeight(width)
+    val side = if (width >= FULL_TEXT_MIN_WIDTH) 34.dp else sideWidth(width) - if (width >= WIDE_MIN_WIDTH) 8.dp else 4.dp
+    Row(modifier = GlanceModifier.fillMaxWidth().height(height), verticalAlignment = Alignment.CenterVertically) {
+        TimeAndRefresh(s.updated.takeIf { width >= FULL_TEXT_MIN_WIDTH }, height, small = true)
+        Spacer(GlanceModifier.width(4.dp))
+        Box(modifier = GlanceModifier.defaultWeight()) { SearchBar(labeled = false, height) }
+        Lists(side, height)
+        if (s.editButton && width >= WIDE_MIN_WIDTH) EditIcon(s.editChat, side, height)
+        SettingsAndLock(openApp, side, height)
+    }
 }
 
-private fun sideWidth(width: Dp): Dp = if (width >= WIDE_MIN_WIDTH) 34.dp else 27.dp
+/** One round button with the gap before it. */
+private fun sideWidth(width: Dp): Dp = if (width >= WIDE_MIN_WIDTH) 40.dp else 28.dp
 
-/** Only the time, since the refresh button beside it says what it is. */
-@Composable
-private fun TimeAndRefresh(time: String?) {
-    if (time != null) Text(time, style = TextStyle(color = quiet, fontSize = 11.sp), maxLines = 1)
-    StripIcon(
-        R.drawable.ic_refresh, "Refresh and look for an app update", actionRunCallback<RefreshAction>(),
-        size = 15.dp, width = if (time != null) 32.dp else 26.dp, centered = true,
-    )
-}
+private fun stripHeight(width: Dp): Dp = if (width >= WIDE_MIN_WIDTH) 36.dp else 28.dp
 
+/** Only the time, since the refresh sign beside it says what it is; a tap on either refreshes. */
 @Composable
-private fun Lists(side: Dp) {
-    val channels = Intent(LocalContext.current, ChannelsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    StripIcon(R.drawable.ic_chat, "Claude Duet channels", actionStartActivity(channels), width = side)
-    val sessions = Intent(LocalContext.current, SessionsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    StripIcon(R.drawable.ic_menu, "Claude Code sessions", actionStartActivity(sessions), width = side)
-}
-
-/** Opens the chat in which the user has this widget changed; the first tap asks which one that is. */
-@Composable
-private fun EditIcon(chat: String?, side: Dp) {
-    val pick = Intent(LocalContext.current, ChannelsActivity::class.java).setAction(ChannelsActivity.ACTION_PICK)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    StripIcon(
-        R.drawable.ic_edit, "Change this widget",
-        if (chat == null) actionStartActivity(pick)
-        else actionRunCallback<OpenServiceAction>(actionParametersOf(OpenServiceAction.URL to chat)),
-        width = side,
-    )
-}
-
-@Composable
-private fun SettingsAndLock(openApp: Action, side: Dp) {
-    StripIcon(R.drawable.ic_settings, "Open ${LocalContext.current.getString(R.string.app_name)}", openApp, width = side)
-    StripIcon(R.drawable.ic_lock, "Lock the phone", actionRunCallback<LockAction>(), width = side)
-}
-
-/** Opens Nova's search; all of the bar takes the tap. */
-@Composable
-private fun SearchBar(labeled: Boolean) {
-    val search = Intent(LocalContext.current, SearchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    Row(
-        modifier = GlanceModifier.fillMaxWidth().height(STRIP_HEIGHT).background(barTrack()).cornerRadius(STRIP_HEIGHT / 2)
-            .padding(horizontal = if (labeled) 10.dp else 4.dp).clickable(actionStartActivity(search)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalAlignment = if (labeled) Alignment.Start else Alignment.CenterHorizontally,
-    ) {
-        Image(
-            provider = ImageProvider(R.drawable.ic_search),
-            contentDescription = "Search in Nova",
-            modifier = GlanceModifier.size(16.dp),
-            colorFilter = ColorFilter.tint(quiet),
-        )
-        if (labeled) Text(
-            "Search",
-            style = TextStyle(color = quiet, fontSize = 13.sp),
-            maxLines = 1,
-            modifier = GlanceModifier.padding(start = 6.dp),
-        )
+private fun TimeAndRefresh(time: String?, height: Dp, small: Boolean) {
+    val refresh = actionRunCallback<RefreshAction>()
+    val says = "Refresh and look for an app update"
+    if (time == null) return RoundButton(R.drawable.ic_refresh, says, refresh, width = if (height < 30.dp) 24.dp else 30.dp, height = height, gap = 0.dp)
+    // A widget can't size a backdrop to a text, so the text's width is estimated.
+    val width = ((if (small) 42 else 50) + time.length * (if (small) 6.4f else 7f)).coerceIn(if (small) 88f else 96f, 170f).dp
+    Box(modifier = GlanceModifier.size(width = width, height = height).clickable(refresh)) {
+        Backdrop(R.drawable.pill_tone)
+        Row(modifier = GlanceModifier.fillMaxSize().padding(horizontal = if (small) 10.dp else 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(time, style = TextStyle(color = quiet, fontSize = if (small) 11.sp else 12.sp), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+            Image(
+                provider = ImageProvider(R.drawable.ic_refresh),
+                contentDescription = says,
+                modifier = GlanceModifier.size(16.dp),
+                colorFilter = ColorFilter.tint(strong),
+            )
+        }
     }
 }
 
 @Composable
-private fun StripIcon(
+private fun Lists(side: Dp, height: Dp) {
+    val channels = Intent(LocalContext.current, ChannelsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    RoundButton(
+        R.drawable.ic_chat, "Claude Duet channels", actionStartActivity(channels), side, height,
+        color = ColorProvider(R.color.button_chat), behind = R.drawable.pill_chat,
+    )
+    val sessions = Intent(LocalContext.current, SessionsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    RoundButton(
+        R.drawable.ic_menu, "Claude Code sessions", actionStartActivity(sessions), side, height,
+        color = ColorProvider(R.color.button_menu), behind = R.drawable.pill_menu,
+    )
+}
+
+/** Opens the chat in which the user has this widget changed; the first tap asks which one that is. */
+@Composable
+private fun EditIcon(chat: String?, side: Dp, height: Dp) {
+    val pick = Intent(LocalContext.current, ChannelsActivity::class.java).setAction(ChannelsActivity.ACTION_PICK)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    RoundButton(
+        R.drawable.ic_edit, "Change this widget",
+        if (chat == null) actionStartActivity(pick)
+        else actionRunCallback<OpenServiceAction>(actionParametersOf(OpenServiceAction.URL to chat)),
+        side, height,
+    )
+}
+
+@Composable
+private fun SettingsAndLock(openApp: Action, side: Dp, height: Dp) {
+    RoundButton(R.drawable.ic_settings, "Open ${LocalContext.current.getString(R.string.app_name)}", openApp, side, height)
+    RoundButton(R.drawable.ic_lock, "Lock the phone", actionRunCallback<LockAction>(), side, height)
+}
+
+/** Opens Nova's search; all of the bar takes the tap. */
+@Composable
+private fun SearchBar(labeled: Boolean, height: Dp) {
+    val search = Intent(LocalContext.current, SearchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    Box(modifier = GlanceModifier.fillMaxWidth().height(height).clickable(actionStartActivity(search))) {
+        Backdrop(R.drawable.pill_tone)
+        Row(
+            modifier = GlanceModifier.fillMaxSize().padding(horizontal = if (labeled) 13.dp else 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalAlignment = if (labeled) Alignment.Start else Alignment.CenterHorizontally,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_search),
+                contentDescription = "Search in Nova",
+                modifier = GlanceModifier.size(17.dp),
+                colorFilter = ColorFilter.tint(quiet),
+            )
+            if (labeled) Text(
+                "Search",
+                style = TextStyle(color = quiet, fontSize = 14.sp),
+                maxLines = 1,
+                modifier = GlanceModifier.padding(start = 8.dp),
+            )
+        }
+    }
+}
+
+/** An icon on a round spot. The tap reaches over the gap before it too. */
+@Composable
+private fun RoundButton(
     iconRes: Int,
     contentDescription: String,
     onTap: Action,
-    size: Dp = 17.dp,
     width: Dp,
-    centered: Boolean = false,
+    height: Dp,
+    color: ColorProvider = quiet,
+    behind: Int = R.drawable.pill_tone,
+    gap: Dp = 4.dp,
 ) {
-    Box(
-        modifier = GlanceModifier.size(width = width, height = STRIP_HEIGHT).clickable(onTap),
-        contentAlignment = if (centered) Alignment.Center else Alignment.CenterEnd,
-    ) {
-        Image(
-            provider = ImageProvider(iconRes),
-            contentDescription = contentDescription,
-            modifier = GlanceModifier.size(size),
-            colorFilter = ColorFilter.tint(quiet),
-        )
+    val spot = if (width - gap < height) width - gap else height
+    Box(modifier = GlanceModifier.size(width = width, height = height).clickable(onTap), contentAlignment = Alignment.CenterEnd) {
+        Box(modifier = GlanceModifier.size(spot), contentAlignment = Alignment.Center) {
+            Backdrop(behind)
+            Image(
+                provider = ImageProvider(iconRes),
+                contentDescription = contentDescription,
+                modifier = GlanceModifier.size(if (spot < 30.dp) 14.dp else 18.dp),
+                colorFilter = ColorFilter.tint(color),
+            )
+        }
     }
 }
 
 @Composable
 private fun BarButton(iconRes: Int, contentDescription: String, tint: Boolean, onTap: Action) {
     Box(modifier = GlanceModifier.padding(end = 6.dp)) {
-        Box(
-            modifier = GlanceModifier
-                .background(barTrack())
-                .cornerRadius(14.dp)
-                .padding(horizontal = 9.dp, vertical = 7.dp)
-                .clickable(onTap),
-        ) {
+        Box(modifier = GlanceModifier.size(width = 38.dp, height = 32.dp).clickable(onTap), contentAlignment = Alignment.Center) {
+            Backdrop(R.drawable.pill_tone)
             Image(
                 provider = ImageProvider(iconRes),
                 contentDescription = contentDescription,
@@ -789,7 +845,7 @@ private fun IconRow(row: UsageRow, s: WidgetState, room: Float) {
         // As wide in every row, so that all lines end in the same place.
         val leftBox = if (left.length <= 4) GlanceModifier.width(DAYS_WIDTH) else GlanceModifier.padding(start = 6.dp)
         Box(modifier = leftBox, contentAlignment = Alignment.CenterEnd) {
-            Text(left, style = TextStyle(color = leftColor, fontSize = 12.sp), maxLines = 1)
+            Text(left, style = TextStyle(color = leftColor, fontWeight = FontWeight.Medium, fontSize = 13.sp), maxLines = 1)
         }
         Spacer(GlanceModifier.width(6.dp))
         Image(
@@ -814,7 +870,7 @@ private fun ServiceIcon(row: UsageRow, s: WidgetState) {
     )
     Box(
         // Higher and wider than the icon, as a finger is.
-        modifier = GlanceModifier.width(ICON_CELL).height(36.dp).clickable(tap),
+        modifier = GlanceModifier.width(ICON_CELL).height(38.dp).clickable(tap),
         contentAlignment = Alignment.CenterStart,
     ) {
         Image(

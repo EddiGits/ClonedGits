@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
@@ -63,7 +64,7 @@ import com.usage.claudewidget.data.SessionGroup
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-/** Light enough for the black pop-up. */
+/** Light enough for a dark pop-up; [onScreen] deepens them for a light one. */
 internal val GROUP_COLORS = listOf(
     0xFFF0935C, 0xFF8DB8F5, 0xFF86CF9C, 0xFFC0A2F2, 0xFFF29ABD, 0xFF77CCD6, 0xFFE3C162, 0xFFB8B5AC,
 ).map { Color(it) }
@@ -176,7 +177,7 @@ internal fun SessionsScreen(
         if (new != book) onChange(new, "Moved to $overGroup")
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().glow(Glow.SESSIONS)) {
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
             val picked = selected
             if (picked == null) TopRow(looking, onFind, { sheet = Sheet.Add }, { sheet = Sheet.More }, close)
@@ -225,7 +226,7 @@ internal fun SessionsScreen(
                         groups.forEach { g ->
                             val open = !g.closed && g.sessions.isNotEmpty()
                             item(key = GROUP + g.name) {
-                                Marked(hold, GROUP + g.name, Modifier.padding(top = 8.dp).cardPart(first = true, last = !open)) {
+                                Marked(hold, GROUP + g.name, Modifier.padding(top = 8.dp).cardPart(book.colorOf(g.name), first = true, last = !open)) {
                                     GroupRow(
                                         g, book.colorOf(g.name),
                                         onTap = { onChange(book.toggle(g.name), null) },
@@ -234,7 +235,7 @@ internal fun SessionsScreen(
                                 }
                             }
                             if (open) items(g.sessions, key = { SESSION + it.url }) { s ->
-                                Marked(hold, SESSION + s.url, Modifier.cardPart(first = false, last = s == g.sessions.last())) {
+                                Marked(hold, SESSION + s.url, Modifier.cardPart(book.colorOf(g.name), first = false, last = s == g.sessions.last())) {
                                     SessionRow(
                                         s, if (SessionBook.isWaiting(s.url)) "No link yet" else book.otherName(s), book.colorOf(g.name),
                                         selected?.contains(s.url), s.url in book.pinned, dim = s.url in book.hidden || g.hidden,
@@ -280,18 +281,21 @@ internal fun SessionBook.groupOf(url: String): String =
 @Composable
 private fun TopRow(looking: Boolean, onFind: () -> Unit, onAdd: () -> Unit, onMore: () -> Unit, close: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Claude Code", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 6.dp))
-        IconTap(R.drawable.ic_refresh, "Find new sessions", if (looking) MaterialTheme.colorScheme.primary else null) { if (!looking) onFind() }
-        IconTap(R.drawable.ic_add, "Add", MaterialTheme.colorScheme.onSurface, onClick = onAdd)
-        IconTap(R.drawable.ic_more, "More", MaterialTheme.colorScheme.onSurface, onClick = onMore)
-        IconTap(R.drawable.ic_close, "Close", onClick = close)
+        PopupTitle("Claude Code", Modifier.weight(1f))
+        IconTap(R.drawable.ic_refresh, "Find new sessions", if (looking) MaterialTheme.colorScheme.primary else null, round = true) { if (!looking) onFind() }
+        IconTap(R.drawable.ic_add, "Add", MaterialTheme.colorScheme.onSurface, round = true, onClick = onAdd)
+        IconTap(R.drawable.ic_more, "More", MaterialTheme.colorScheme.onSurface, round = true, onClick = onMore)
+        IconTap(R.drawable.ic_close, "Close", round = true, onClick = close)
     }
 }
 
+/** [round] puts it on a round spot, a little smaller than what takes the tap. */
 @Composable
-internal fun IconTap(iconRes: Int, description: String, tint: Color? = null, size: Dp = 42.dp, onClick: () -> Unit) {
+internal fun IconTap(iconRes: Int, description: String, tint: Color? = null, size: Dp = 42.dp, round: Boolean = false, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Box(Modifier.size(size).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(painterResource(iconRes), description, tint = tint ?: MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(21.dp))
+        if (round) Box(Modifier.size(size - 6.dp).background(colors.onSurface.copy(alpha = 0.09f), CircleShape))
+        Icon(painterResource(iconRes), description, tint = tint ?: colors.onSurfaceVariant, modifier = Modifier.size(if (round) 19.dp else 21.dp))
     }
 }
 
@@ -299,7 +303,7 @@ internal fun IconTap(iconRes: Int, description: String, tint: Color? = null, siz
 private fun SearchField(query: String, onChange: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().height(46.dp).background(colors.surfaceContainerHigh, CircleShape).padding(start = 14.dp),
+        Modifier.fillMaxWidth().height(46.dp).background(colors.onSurface.copy(alpha = 0.09f), CircleShape).padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(R.drawable.ic_search), null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
@@ -314,12 +318,13 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
     }
 }
 
-/** A group's rows look like one card, though the list draws them one by one. */
+/** A group's rows look like one card in its color, though the list draws them one by one. */
 @Composable
-private fun Modifier.cardPart(first: Boolean, last: Boolean): Modifier {
-    val r = 20.dp
+private fun Modifier.cardPart(color: Color, first: Boolean, last: Boolean): Modifier {
+    val r = 24.dp
     val shape = if (first || last) RoundedCornerShape(if (first) r else 0.dp, if (first) r else 0.dp, if (last) r else 0.dp, if (last) r else 0.dp) else RectangleShape
-    return this.clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
+    // From side to side, so that the parts of a card meet without a seam.
+    return this.clip(shape).background(cardColor()).background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.2f), color.copy(alpha = 0f))))
 }
 
 /** Shows where a dragged row would go: a line above or below this one, or a frame around a group. */
@@ -341,7 +346,7 @@ private fun Marked(hold: Hold, key: String, modifier: Modifier, content: @Compos
             drawContent()
             val w = 2.dp.toPx()
             when (mark) {
-                0 -> drawRoundRect(color, Offset(w, w), Size(size.width - 2 * w, size.height - 2 * w), CornerRadius(18.dp.toPx()), Stroke(w))
+                0 -> drawRoundRect(color, Offset(w, w), Size(size.width - 2 * w, size.height - 2 * w), CornerRadius(22.dp.toPx()), Stroke(w))
                 -1 -> drawLine(color, Offset(0f, w / 2), Offset(size.width, w / 2), w)
                 1 -> drawLine(color, Offset(0f, size.height - w / 2), Offset(size.width, size.height - w / 2), w)
             }
@@ -367,13 +372,16 @@ private fun GroupRow(group: SessionGroup, color: Color, onTap: () -> Unit, onAdd
         Modifier.fillMaxWidth().clickable(onClick = onTap).padding(start = 16.dp, end = 6.dp).height(50.dp).alpha(if (group.hidden) 0.5f else 1f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(12.dp).background(color, CircleShape))
+        Box(Modifier.size(13.dp).background(color, CircleShape))
         Row(Modifier.weight(1f).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                group.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                group.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            Text("${group.sessions.size}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+            Text(
+                "${group.sessions.size}", fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, color = color.onScreen(),
+                modifier = Modifier.padding(start = 10.dp).background(color.copy(alpha = 0.2f), CircleShape).padding(horizontal = 9.dp, vertical = 2.dp),
+            )
             if (group.pinned) SmallPin()
         }
         IconTap(R.drawable.ic_add, "Add a session to ${group.name}", size = 38.dp, onClick = onAdd)
@@ -408,18 +416,17 @@ private fun SessionRow(
             .padding(start = 12.dp, end = 14.dp).heightIn(min = 46.dp).alpha(if (dim || SessionBook.isWaiting(session.url)) 0.55f else 1f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(22.dp).then(
-                if (selected == null) Modifier
-                else if (selected) Modifier.background(colors.primary, CircleShape) else Modifier.border(2.dp, colors.outline, CircleShape)
-            ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected == null) Icon(painterResource(iconRes), null, tint = color, modifier = Modifier.size(20.dp))
-            else if (selected) Icon(painterResource(R.drawable.ic_check), "Selected", tint = colors.onPrimary, modifier = Modifier.size(16.dp))
+        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+            when (selected) {
+                null -> IconTile(iconRes, color.onScreen(), 34.dp)
+                true -> Box(Modifier.size(24.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_check), "Selected", tint = colors.onPrimary, modifier = Modifier.size(17.dp))
+                }
+                false -> Box(Modifier.size(24.dp).border(2.dp, colors.outline, CircleShape))
+            }
         }
         Column(Modifier.weight(1f, fill = false).padding(start = 12.dp, top = 7.dp, bottom = 7.dp)) {
-            Text(session.name, fontSize = 15.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(session.name, fontSize = 15.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             second?.let { Text(it, fontSize = 12.sp, lineHeight = 15.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         if (pinned) SmallPin()

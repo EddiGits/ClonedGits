@@ -46,7 +46,13 @@ class UsageWidgetReceiver : GlanceAppWidgetReceiver() {
         RefreshScheduler.ensurePeriodic(context)
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: android.appwidget.AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle,
+    ) {
+        UsageWidget.onResized()
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
     }
 }

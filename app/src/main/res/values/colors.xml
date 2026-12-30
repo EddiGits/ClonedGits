@@ -14,8 +14,21 @@
     <color name="reset_soon">#FF1A7F37</color>
     <color name="on_accent">#FF1A1A19</color>
     <color name="ring_low">#FFEF6C00</color>
-    <color name="tile">#0F000000</color>
-    <!-- A tile that warns; strong enough on a light and on a dark widget. -->
-    <color name="warning">#FFD50F25</color>
     <color name="on_warning">#FFFFFFFF</color>
+    <!-- The soft light at the top of the widget: two colors, each fading to nothing. -->
+    <color name="glow_left">#4DE8704F</color>
+    <color name="glow_left_end">#00E8704F</color>
+    <color name="glow_right">#4D7C5CF0</color>
+    <color name="glow_right_end">#007C5CF0</color>
+    <color name="card">#0B1A1A19</color>
+    <!-- Behind buttons and the search bar. -->
+    <color name="tone">#121A1A19</color>
+    <color name="tile_green">#3D17976C</color>
+    <color name="tile_green_end">#0517976C</color>
+    <color name="tile_blue">#3D5B6CF5</color>
+    <color name="tile_blue_end">#055B6CF5</color>
+    <color name="button_chat">#FFB5482A</color>
+    <color name="button_chat_tone">#2EC2502F</color>
+    <color name="button_menu">#FF3E5BD6</color>
+    <color name="button_menu_tone">#2E3E5BD6</color>
 </resources>

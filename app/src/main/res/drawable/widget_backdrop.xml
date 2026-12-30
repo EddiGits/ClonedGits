@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget itself: its color, with a soft light from both upper corners. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <corners android:radius="28dp" />
+            <solid android:color="@color/widget_background" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <corners android:radius="28dp" />
+            <gradient android:centerX="0.1" android:centerY="0" android:endColor="@color/glow_left_end" android:gradientRadius="75%p" android:startColor="@color/glow_left" android:type="radial" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <corners android:radius="28dp" />
+            <gradient android:centerX="0.95" android:centerY="0" android:endColor="@color/glow_right_end" android:gradientRadius="75%p" android:startColor="@color/glow_right" android:type="radial" />
+        </shape>
+    </item>
+</layer-list>

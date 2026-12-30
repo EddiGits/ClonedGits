@@ -54,7 +54,7 @@ class SessionsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) shared = sharedText(intent)
         setContent {
-            BlackTheme {
+            PopupTheme {
                 // A tap beside the list closes it, as with any pop-up.
                 Box(
                     modifier = Modifier.fillMaxSize().quietTap { finish() }.safeDrawingPadding(),

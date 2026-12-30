@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,8 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,12 +34,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.usage.claudewidget.R
 import com.usage.claudewidget.update.Installer
 import com.usage.claudewidget.update.Offer
 import com.usage.claudewidget.update.Updates
 import com.usage.claudewidget.widget.UsageWidget
+import androidx.compose.ui.unit.sp
 
 /**
  * Pop-up in the middle of the screen, behind the update buttons: every app that has a new version,
@@ -55,9 +54,9 @@ class UpdateActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            PopupTheme {
                 Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
-                    Surface(modifier = Modifier.fillMaxWidth(0.9f), shape = RoundedCornerShape(24.dp)) {
+                    Surface(modifier = Modifier.fillMaxWidth(0.9f), shape = RoundedCornerShape(28.dp)) {
                         UpdateSteps(visits, intent.getStringExtra(EXTRA_PACKAGE), close = { finish() })
                     }
                 }
@@ -122,8 +121,8 @@ private fun UpdateSteps(visits: Int, chosen: String?, close: () -> Unit) {
         current = null
     }
 
-    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (offers.isEmpty()) "Everything is up to date" else "Updates", style = MaterialTheme.typography.titleLarge)
+    Column(Modifier.glow(Glow.UPDATES).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(if (offers.isEmpty()) "Everything is up to date" else "Updates", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         if (current != null && !allowed) {
             Text("Android needs your okay once: allow ${context.getString(R.string.app_name)} to install apps, then come back here.")
             Button(onClick = {

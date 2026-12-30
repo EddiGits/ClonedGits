@@ -50,12 +50,15 @@ import com.usage.claudewidget.ui.AppRows
 import com.usage.claudewidget.ui.BlackTheme
 import com.usage.claudewidget.ui.ChannelList
 import com.usage.claudewidget.ui.ChannelRows
+import com.usage.claudewidget.ui.Glow
 import com.usage.claudewidget.ui.Header
+import com.usage.claudewidget.ui.PopupTheme
 import com.usage.claudewidget.ui.SectionGroup
 import com.usage.claudewidget.ui.SectionInfo
 import com.usage.claudewidget.ui.Sections
 import com.usage.claudewidget.ui.Step
 import com.usage.claudewidget.ui.UpdateRows
+import com.usage.claudewidget.ui.glow
 import com.usage.claudewidget.update.MyApp
 import com.usage.claudewidget.update.Offer
 import com.usage.claudewidget.widget.Battery
@@ -68,11 +71,13 @@ import com.usage.claudewidget.widget.RowArt
 import com.usage.claudewidget.widget.ServiceMeter
 import com.usage.claudewidget.widget.ServiceRows
 import com.usage.claudewidget.widget.UsageWidgetContent
+import com.usage.claudewidget.widget.isLike
 import com.usage.claudewidget.widget.openedRow
 import com.usage.claudewidget.widget.shortMark
 import com.usage.claudewidget.widget.WidgetState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -222,8 +227,8 @@ class WidgetPreviewTest {
         )
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         activity.setContent {
-            MaterialTheme {
-                Surface(Modifier.fillMaxSize()) { Column(Modifier.padding(20.dp)) { UpdateRows(offers, steps, free = false, onUpdate = {}) } }
+            PopupTheme(dark = true) {
+                Surface(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().glow(Glow.UPDATES).padding(20.dp)) { UpdateRows(offers, steps, free = false, onUpdate = {}) } }
             }
         }
         org.robolectric.shadows.ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
@@ -252,7 +257,10 @@ class WidgetPreviewTest {
             draw("warning-check", weekly.copy(battery = Battery(battery, charging = false), ring = RingVolume(ring, RingVolume.Mode.RINGS)), 300, 480)
             val picture = android.graphics.BitmapFactory.decodeFile("build/preview/warning-check.png")
             var count = 0
-            for (x in 0 until picture.width step 4) for (y in 0 until picture.height step 4) if (picture.getPixel(x, y) == 0xFFD50F25.toInt()) count++
+            for (x in 0 until picture.width step 4) for (y in 0 until picture.height step 4) {
+                val c = picture.getPixel(x, y)
+                if (android.graphics.Color.red(c) > 180 && android.graphics.Color.green(c) < 60 && android.graphics.Color.blue(c) < 70) count++
+            }
             File("build/preview/warning-check.png").delete()
             return count > picture.width * picture.height / 16 / 50
         }
@@ -327,6 +335,7 @@ class WidgetPreviewTest {
     @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xxhdpi") fun drawChannelsAndLock() {
         val channels = listOf("Home", "Garden", "Recipes", "Budget").map { ChannelLink(it, "https://claude.ai/messages/$it") }
         popUp("channels-pop-up") { ChannelList(channels, mapOf(channels[1].url to "\uD83C\uDF31"), onOpen = {}, onEdit = {}, close = {}) }
+        popUp("channels-light", dark = false) { ChannelList(channels, emptyMap(), onOpen = {}, onEdit = {}, close = {}) }
         popUp("edit-pop-up") {
             ChannelList(channels, emptyMap(), onOpen = {}, onEdit = {}, close = {}, title = "Edit button", line = "In which chat do you change this widget? The pencil opens it from now on.")
         }
@@ -352,9 +361,9 @@ class WidgetPreviewTest {
         }
     }
 
-    private fun popUp(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun popUp(name: String, dark: Boolean = true, content: @androidx.compose.runtime.Composable () -> Unit) {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        activity.setContent { BlackTheme { Surface(Modifier.fillMaxSize()) { content() } } }
+        activity.setContent { PopupTheme(dark) { Surface(Modifier.fillMaxSize()) { content() } } }
         org.robolectric.shadows.ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
         val view = activity.findViewById<View>(android.R.id.content)
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -367,7 +376,7 @@ class WidgetPreviewTest {
     @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xxhdpi") fun drawEndAlert() {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         activity.setContent {
-            MaterialTheme {
+            PopupTheme(dark = true) {
                 Surface { EndsSoon(listOf("ElevenLabs ends in 2 days, 1.6M left to use", "Claude ends in 9 hours, 42% left to use"), close = {}) }
             }
         }
@@ -394,7 +403,11 @@ class WidgetPreviewTest {
     @Test @Config(sdk = [34], qualifiers = "+night") fun drawNight() =
         draw("night", weekly, 370, 480, "ElevenLabs monthly")
 
-    private fun draw(name: String, state: WidgetState, w: Int, h: Int, vararg expected: String, hidden: List<String> = emptyList()) = runBlocking {
+    private fun draw(name: String, state: WidgetState, w: Int, h: Int, vararg expected: String, hidden: List<String> = emptyList()) {
+        drawn(name, state, w, h, *expected, hidden = hidden)
+    }
+
+    private fun drawn(name: String, state: WidgetState, w: Int, h: Int, vararg expected: String, hidden: List<String> = emptyList()): View = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.resources.displayMetrics.density = SCALE
         context.resources.displayMetrics.scaledDensity = SCALE
@@ -422,6 +435,48 @@ class WidgetPreviewTest {
         val missing = expected.filter { it !in shown }
         assertEquals("$name shows a hidden row", emptyList<String>(), hidden.filter { it in shown })
         assertTrue("$name: $missing missing from $shown\n${lists(view)}\n${widgetLog()}", missing.isEmpty())
+        view
+    }
+
+    /** Where the picture that [says] this is, in dp from the top of [view]. */
+    private fun place(view: ViewGroup, says: String): ClosedFloatingPointRange<Float> {
+        fun find(v: View): View? = when {
+            v is ImageView && v.contentDescription?.toString() == says -> v
+            v is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+            else -> null
+        }
+        val rect = android.graphics.Rect()
+        find(view)!!.let { it.getDrawingRect(rect); view.offsetDescendantRectToMyCoords(it, rect) }
+        return rect.top / SCALE..rect.bottom / SCALE
+    }
+
+    /** The size and the rows of the phone it is made for: no gap is left above the battery. */
+    @Test @Config(sdk = [34], qualifiers = "+night") fun theRowsUseTheHeightOfAHighWidget() {
+        val six = iconRows.copy(bottomBar = false, services = iconRows.services.map { s -> s.copy(meters = s.meters.filterNot { "5-hour" in it.label }) })
+        val view = drawn("high-night", six, 335, 495, "58% used", "ChatGPT API monthly", "17d", "82%", "Search") as ViewGroup
+        val first = place(view, "58% used")
+        val second = place(view, "93% used")
+        val last = place(view, "0% used")
+        val battery = place(view, "Open battery settings")
+        assertTrue("the rows are spread: $first $second", second.start - first.start > 46f)
+        assertTrue("all rows are there: $last $battery", last.start > second.start && last.endInclusive < battery.start - 10f)
+        assertTrue("no gap above the battery: $last $battery", battery.start - last.endInclusive < 45f)
+        draw("high-many-rows", iconRows.copy(bottomBar = false), 335, 495, "ChatGPT API monthly", "17d")
+        draw("high-update", six.copy(updates = listOf("Eddi Station")), 335, 495, "ChatGPT API monthly", "Update Eddi Station")
+        draw("high-red", six.copy(ring = RingVolume(0, RingVolume.Mode.VIBRATES)), 335, 495, "82%", "Vibrate")
+    }
+    @Test fun drawHighByDay() = draw(
+        "high-day", iconRows.copy(bottomBar = false, services = iconRows.services.map { s -> s.copy(meters = s.meters.filterNot { "5-hour" in it.label }) }),
+        335, 495, "58% used", "17d",
+    )
+
+    /** What a home screen says about the size only counts where it fits the picture that it shows. */
+    @Test fun aSizeThatMakesNoSenseIsLeftOut() {
+        val drawn = DpSize(280.dp, 440.dp)
+        assertEquals(
+            listOf(true, true, false, false, false),
+            listOf(DpSize(335.dp, 495.dp), drawn, DpSize(270.dp, 495.dp), DpSize(335.dp, 300.dp), DpSize(900.dp, 495.dp)).map { it.isLike(drawn) },
+        )
     }
 
     /** What became of the list, for when its rows are missing. */
@@ -517,8 +572,8 @@ class WidgetPreviewTest {
         activity.setContent {
             BlackTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Header("Eddi Station", "Version 1.11")
+                    Column(Modifier.fillMaxSize().glow(Glow.SETTINGS).padding(16.dp)) {
+                        Header("Eddi Station", "Version 1.20")
                         Sections(groups, open, onToggle = { open = if (it in open) open - it else open + it }) {
                             AppRows(apps, hidden = emptySet(), editing = false, onUpdate = {}, onHide = {})
                         }
@@ -554,11 +609,7 @@ class WidgetPreviewTest {
             org.robolectric.shadows.ShadowLooper.idleMainLooper(16, TimeUnit.MILLISECONDS)
         }
         val opened = picture("settings-apps-open")
-        // Right of the rows, where the closed section leaves the black background.
-        val x = (336 * dp).toInt()
-        val y = (225 * dp).toInt()
-        assertEquals(android.graphics.Color.BLACK, closed.getPixel(x, y))
-        assertEquals("the section is open", 0xFF151517.toInt(), opened.getPixel(x, y))
+        assertFalse("the section is open", closed.sameAs(opened))
     }
 
     private companion object {
