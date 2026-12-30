@@ -9,6 +9,12 @@ private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.15" to listOf(
+        "New Claude Code pop-up: hold a session or a group and drag it to any place",
+        "Hold one and keep still for its options: move, pin, hide, archive, rename, color and more",
+        "Make groups and move several sessions at once; Undo takes back the last change",
+        "Paste a whole list with its groups, or load a My Sessions backup; names without a link get it later",
+    ),
     "1.14" to listOf(
         "A tap on the battery opens the phone's battery settings",
         "A tap on the ring volume also shows the phone's volume bar",

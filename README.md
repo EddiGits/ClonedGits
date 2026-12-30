@@ -96,9 +96,15 @@ Tick the channels you want. Drag one by its handle to change the order, which th
 
 ## 🗂 Claude Code sessions
 
-The menu button opens a pop-up over the home screen with your Claude Code sessions in groups of your own. Tap one to open it. The search at the top looks through sessions and channels. **Edit** moves, renames and orders sessions and groups. It is only a list of bookmarks: deleting one there never touches the session in Claude.
+The menu button opens a pop-up over the home screen with your Claude Code sessions in groups of your own. Tap one to open it, tap a group to open or close it. The search looks through sessions, by your name for them and by their name in Claude, and through channels.
 
-**Find new** reads session names and links from `claude.ai/code` in the app's signed-in WebView, which is undocumented and may stop working. You can always paste them, one to a line, as `Name | https://claude.ai/code/session_…` (or another claude.ai page), with a line like `# Work` to start a group. The list is stored encrypted on the phone only.
+- **Hold and drag** a session to another place or group, or a group to another place.
+- **Hold and keep still** for the options: move to a group, edit, pin, hide, archive, select several, copy or share the link, remove. A group can be renamed, colored, sorted, pinned, hidden and deleted; its sessions are kept.
+- **+** adds a session, a group, a list you copied or a My Sessions backup file. A link shared to the app is offered there too.
+
+It is only a list of bookmarks: removing one there never touches the session in Claude, and **Undo** brings it back.
+
+The round arrow reads session names and links from `claude.ai/code` in the app's signed-in WebView, which is undocumented and may stop working. You can always paste them, one to a line, as `Name | https://claude.ai/code/session_…` (or another claude.ai page), with a line like `# Work` to start a group. Inside a group a name alone is enough: it sorts the session of that name, or waits until one is found. The list is stored encrypted on the phone only.
 
 ## ⬆️ Updates
 

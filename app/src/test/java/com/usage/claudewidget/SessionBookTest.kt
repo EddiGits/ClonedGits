@@ -15,7 +15,7 @@ class SessionBookTest {
     @Test fun foundSessionsComeInUnsortedOnce() {
         val found = book.withFound(listOf(s("B"), s("D"), s("D")))
         assertEquals(listOf("Work" to "AB", "Home" to "C", UNSORTED to "D"), found.shape())
-        assertEquals(found, found.withFound(listOf(s("D"), s("A"))))
+        assertEquals(found.groups, found.withFound(listOf(s("D"), s("A"))).groups)
     }
 
     @Test fun deletedSessionsStayAway() {
@@ -58,12 +58,74 @@ class SessionBookTest {
     }
 
     @Test fun readsAPastedList() {
-        val p = SessionBook.parse("One | ${s("A").url}\n\n# Work\n- Two: ${s("B").url}\nThree ${s("C").url}\nno link\n${s("D").url}")
+        val p = SessionBook.parse("One | ${s("A").url}\n\n# Work\n- Two: ${s("B").url}\nThree ${s("C").url}\nno link | here\n${s("D").url}")
         assertEquals(listOf(UNSORTED, "Work"), p.groups.map { it.name })
         assertEquals(listOf("One", "Two", "Three"), p.groups.flatMap { g -> g.sessions.map { it.name } })
         assertEquals(listOf(6, 7), p.badLines)
         // A group can wait for its sessions, and other claude.ai pages can be bookmarked too.
         val more = SessionBook().withPasted(SessionBook.parse("# Later\n# Notes\nLinks | https://claude.ai/artifact/Example1").groups)
         assertEquals(listOf("Later" to "", "Notes" to "Links"), more.shape())
+    }
+
+    @Test fun aNameWaitsForItsLink() {
+        val b = SessionBook().withPasted(SessionBook.parse("# Work\nMail sorter\nTimer").groups)
+        assertEquals(2, b.waitingCount)
+        val found = b.withFound(listOf(ChannelLink("\uD83D\uDCE8 Mail-Sorter", "https://claude.ai/code/session_Example1")))
+        assertEquals(1, found.waitingCount)
+        assertEquals(ChannelLink("Mail sorter", "https://claude.ai/code/session_Example1"), found.groups.single().sessions[0])
+        // A link typed for it keeps its place, and one that is taken changes nothing.
+        val timer = found.groups[0].sessions[1].url
+        assertEquals(s("T").url, found.edit(timer, "Timer", s("T").url).groups[0].sessions[1].url)
+        assertEquals(found, found.edit(timer, "Timer", "https://claude.ai/code/session_Example1"))
+        // Off the list, a waiting name leaves nothing behind.
+        assertEquals(emptySet<String>(), found.remove(timer).removed)
+    }
+
+    @Test fun aPastedListSortsWhatIsHere() {
+        val sorted = book.withFound(listOf(s("D"))).withPasted(SessionBook.parse("# Home\nB\nD\n# Work\nC").groups)
+        assertEquals(listOf("Home" to "BD", "Work" to "AC"), sorted.shape())
+        assertEquals(0, sorted.waitingCount)
+        assertEquals("a second paste changes nothing", sorted.shape(), sorted.withPasted(SessionBook.parse("# Home\nB\nD\n# Work\nC").groups).shape().map { it })
+    }
+
+    @Test fun keepsTheUsersNamesAndFollowsTheOthers() {
+        val b = book.withFound(listOf(s("A"), s("B"))).rename(s("A").url, "Mine")
+        val later = b.withFound(listOf(ChannelLink("A2", s("A").url), ChannelLink("B2", s("B").url)))
+        assertEquals(listOf("Mine", "B2"), later.groups[0].sessions.map { it.name })
+        assertEquals("A2", later.otherName(later.groups[0].sessions[0]))
+        assertEquals(null, later.otherName(later.groups[0].sessions[1]))
+        assertEquals(listOf(s("A").url), later.search("a2").map { it.second.url })
+    }
+
+    @Test fun placesSessionsAndGroups() {
+        assertEquals(listOf("Work" to "A", "Home" to "BC"), book.place(s("B").url, "Home", s("C").url).shape())
+        assertEquals(listOf("Work" to "BA", "Home" to "C"), book.place(s("B").url, "Work", s("A").url).shape())
+        assertEquals(book, book.place(s("B").url, "Work", s("B").url))
+        assertEquals(listOf("Work" to "", "Home" to "CAB"), book.move(listOf(s("A").url, s("B").url), "Home").shape())
+        val three = book.addGroup("New")
+        assertEquals(listOf("Home", "New", "Work"), three.placeGroup("Work", "New").groups.map { it.name })
+        assertEquals(listOf("New", "Work", "Home"), three.placeGroup("New", "Work").groups.map { it.name })
+        assertEquals(book, book.placeGroup("Work", "Nowhere"))
+    }
+
+    @Test fun showsPinnedFirstAndHidesWhatIsHidden() {
+        val b = book.addGroup("New").move(s("C").url, SessionBook.ARCHIVED).pin(s("B").url).pinGroup("New").hide(s("A").url)
+        assertEquals(listOf("New", "Work", "Home", SessionBook.ARCHIVED), b.shown().map { it.name })
+        assertEquals("B", b.shown()[1].sessions.joinToString("") { it.name })
+        assertEquals("BA", b.shown(withHidden = true)[1].sessions.joinToString("") { it.name })
+        assertEquals(true, b.groups.last().closed)
+        assertEquals(1, b.hiddenCount)
+        assertEquals(b, SessionBook.fromJson(b.color("New", 3).color("New", 3).toJson()).let { r -> r.copy(groups = r.groups.map { it.copy(color = null) }) })
+    }
+
+    @Test fun readsItsOwnTextAndAMySessionsBackup() {
+        val b = book.withPasted(SessionBook.parse("# Home\nWaits").groups)
+        assertEquals(b.shape(), SessionBook().withPasted(SessionBook.read(b.toText()).groups).shape())
+        val backup = """{"groups":[{"id":"g1","name":"Work","color":2},{"id":"g2","name":"Empty","color":9}],
+            "sessions":[{"id":"1","name":"One","url":"${s("A").url}","group":"g1"},{"id":"2","name":"Two","url":"","group":"g1"}]}"""
+        val read = SessionBook.read(backup)
+        assertEquals(listOf("Work" to 2, "Empty" to 1), read.groups.map { it.name to it.color })
+        assertEquals(1, SessionBook().withPasted(read.groups).waitingCount)
+        assertEquals(emptyList<SessionGroup>(), SessionBook.read("").groups)
     }
 }

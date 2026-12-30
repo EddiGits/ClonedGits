@@ -58,12 +58,19 @@
         <!-- A window over the home screen, in a task of its own so the app doesn't come with it. -->
         <activity
             android:name=".ui.SessionsActivity"
-            android:exported="false"
+            android:exported="true"
             android:excludeFromRecents="true"
-            android:launchMode="singleInstance"
+            android:launchMode="singleTask"
             android:taskAffinity=""
             android:theme="@style/Theme.ClaudeUsage.Popup"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustResize">
+            <!-- A link or a list shared to it is only offered there; the user adds it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".ui.UpdateActivity"
