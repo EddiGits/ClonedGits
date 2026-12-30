@@ -9,6 +9,7 @@ import com.usage.claudewidget.data.FetchResult
 import com.usage.claudewidget.data.UsageRepository
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.todo.Todos
+import com.usage.claudewidget.update.UpdateNews
 import com.usage.claudewidget.update.Updates
 import com.usage.claudewidget.widget.LiveService
 import com.usage.claudewidget.widget.UsageWidget
@@ -31,6 +32,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) :
                 UsageWidget.updateAll(applicationContext)
                 update.await()
                 UsageWidget.updateAll(applicationContext)
+                UpdateNews.check(applicationContext)
             }
         }
         // Trouble with these waits for the next round, so it can't slow Claude's schedule down.

@@ -11,6 +11,7 @@ private const val APP = "%app"
 private val CHANGES = listOf(
     "1.21" to listOf(
         "Your coming reminders and a to-do list behind one button on the widget. Add, tick, edit and drag what is on the list; one with a time comes up as a reminder",
+        "Each new version of your apps comes up once as a pop-up, with Install and Later",
         "With your sender connected, any of your Claude sessions can see that list and change it when you ask",
         "A lower widget ends its rows on a whole one; the others are a swipe away",
     ),

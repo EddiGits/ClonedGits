@@ -13,27 +13,11 @@ import android.os.Vibrator
 import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.dp
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.ui.openInClaude
 
@@ -51,29 +35,16 @@ class ReminderActivity : ComponentActivity() {
         val senders = Senders(storage.channels, storage.channelIcons, storage.sessions)
         setContent {
             MessageTheme(dark = isSystemInDarkTheme()) {
-                val enter = remember { Animatable(0f) }
-                LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 420f)) }
-                Box(Modifier.fillMaxSize().safeDrawingPadding().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(0.92f).graphicsLayer {
-                            val at = enter.value
-                            alpha = (at * 1.6f).coerceIn(0f, 1f)
-                            scaleX = 0.88f + 0.12f * at
-                            scaleY = 0.88f + 0.12f * at
-                            translationY = (1f - at) * 48.dp.toPx()
-                        },
-                        shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.background,
-                    ) {
-                        Messages(
-                            shown, senders, time = { DateUtils.formatDateTime(this@ReminderActivity, it, DateUtils.FORMAT_SHOW_TIME) },
-                            onDone = { answer(it) { if (it.kind == Reminder.Kind.REMINDER) Reminders.done(this@ReminderActivity, it) } },
-                            onOpen = { openLink(it); answer(it) {} },
-                            onSnooze = { r, minutes -> answer(r) { Reminders.snooze(this@ReminderActivity, r, minutes) } },
-                            onClear = { shown.filter { it.kind != Reminder.Kind.REMINDER }.forEach { answer(it) {} } },
-                            // A reminder that is only closed comes again.
-                            close = { finish() },
-                        )
-                    }
+                ComingIn {
+                    Messages(
+                        shown, senders, time = { DateUtils.formatDateTime(this@ReminderActivity, it, DateUtils.FORMAT_SHOW_TIME) },
+                        onDone = { answer(it) { if (it.kind == Reminder.Kind.REMINDER) Reminders.done(this@ReminderActivity, it) } },
+                        onOpen = { openLink(it); answer(it) {} },
+                        onSnooze = { r, minutes -> answer(r) { Reminders.snooze(this@ReminderActivity, r, minutes) } },
+                        onClear = { shown.filter { it.kind != Reminder.Kind.REMINDER }.forEach { answer(it) {} } },
+                        // A reminder that is only closed comes again.
+                        close = { finish() },
+                    )
                 }
             }
         }

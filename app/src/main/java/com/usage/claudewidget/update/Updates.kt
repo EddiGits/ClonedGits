@@ -23,7 +23,10 @@ object Updates {
     fun offers(context: Context): List<Offer> {
         val others = offersOf(context, AppRelease.fromText(Storage.get(context).appReleases))
         val own = waiting(context)?.let { Offer(context.packageName, context.getString(R.string.app_name), it.version, installed(context), it.url) }
-        return others.sortedBy { it.name.lowercase() } + listOfNotNull(own)
+        val notes = Storage.get(context).updateNotes
+        return (others.sortedBy { it.name.lowercase() } + listOfNotNull(own)).map { offer ->
+            offer.copy(notes = UpdateNews.linesOf(notes[offer.packageName].orEmpty(), offer.version))
+        }
     }
 
     /** Always when the user [asked], with any refresh button. */
@@ -52,6 +55,7 @@ object Updates {
         storage.newestRelease = Release.newest(r.body)?.toString()
         storage.appReleases = AppRelease.newestOf(AppRelease.newest(r.body) + privateReleases(storage)).joinToString("\n")
         storage.updateCheckedAt = System.currentTimeMillis()
+        UpdateNews.fetchNotes(context, offers(context))
         return waiting(context)
     }
 

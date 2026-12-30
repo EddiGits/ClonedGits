@@ -115,7 +115,7 @@ object EndAlerts {
         return listOfNotNull(claude) + others
     }
 
-    private fun someoneIsLooking(context: Context): Boolean =
+    internal fun someoneIsLooking(context: Context): Boolean =
         context.getSystemService(PowerManager::class.java).isInteractive &&
             !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
 

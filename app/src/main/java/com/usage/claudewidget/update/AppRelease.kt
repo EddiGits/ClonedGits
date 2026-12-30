@@ -59,6 +59,8 @@ data class Offer(
     val url: String,
     /** Its file needs the user's key. */
     val isPrivate: Boolean = false,
+    /** What is new in it, a line each; empty where the app doesn't say. */
+    val notes: List<String> = emptyList(),
 )
 
 /** What the update button says: every app by name where the [width] in dp has the room. */

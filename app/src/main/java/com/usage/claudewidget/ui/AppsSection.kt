@@ -98,7 +98,7 @@ fun AppsSection(version: Int, onChanged: () -> Unit) {
     message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
     Quiet(
         (if (Push.isOn(context)) "Told at once when a new version is out." else "Looks for new versions at every refresh.") +
-            " The list holds the apps you installed from a file."
+            " Each comes up once as a pop-up. The list holds the apps you installed from a file."
     )
 
     PartTitle("Private apps")
@@ -191,7 +191,7 @@ internal fun AppRows(
 internal fun Quiet(text: String) =
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-private fun picture(icon: Drawable): Bitmap {
+internal fun picture(icon: Drawable): Bitmap {
     val size = 108
     return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
         icon.setBounds(0, 0, size, size)

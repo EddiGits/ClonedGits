@@ -56,6 +56,7 @@ import com.usage.claudewidget.ui.PopupTheme
 import com.usage.claudewidget.ui.SectionGroup
 import com.usage.claudewidget.ui.SectionInfo
 import com.usage.claudewidget.ui.Sections
+import com.usage.claudewidget.ui.NewVersions
 import com.usage.claudewidget.ui.Step
 import com.usage.claudewidget.ui.UpdateRows
 import com.usage.claudewidget.ui.glow
@@ -351,6 +352,25 @@ class WidgetPreviewTest {
         drawMessages("messages", messages, senders, dark = true)
         drawMessages("messages-light", messages, senders, dark = false)
         popUp("lock-pop-up") { LockQuestion(onAllow = {}, onAppInfo = {}, close = {}) }
+    }
+
+    /** A new version that comes up by itself: alone, while it installs, and with others. */
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xxhdpi") fun drawNewVersions() {
+        val own = Offer("a", "Eddi Station", "1.22", "1.21", "", notes = listOf("Your reminders and a to-do list behind one button", "Every update comes as a pop-up like this one"))
+        val more = listOf(Offer("b", "Recipes", "2.1", "2.0", "", notes = listOf("Search by ingredient")), Offer("c", "Notes", "1.4", "1.3", ""), own.copy(notes = emptyList()))
+        fun news(name: String, offers: List<Offer>, steps: Map<String, Step> = emptyMap(), dark: Boolean = true, needsOkay: Boolean = false) = popUp(name) {
+            MessageTheme(dark) {
+                Surface(Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    NewVersions(offers, steps, free = !needsOkay && steps.values.none { it is Step.Busy }, needsOkay = needsOkay, icon = { null }, onInstall = {}, onAllow = {}, close = {})
+                }
+            }
+        }
+        news("new-version", listOf(own))
+        news("new-version-light", listOf(own), dark = false)
+        news("new-version-installing", listOf(own), mapOf("a" to Step.Busy("Downloading…", 40)))
+        news("new-version-allow", listOf(own), needsOkay = true)
+        news("new-versions", more, mapOf("b" to Step.Done))
+        news("new-versions-light", more, mapOf("b" to Step.Failed("Download error 404")), dark = false)
     }
 
     private fun drawMessages(name: String, messages: List<Reminder>, senders: Senders, dark: Boolean) = popUp(name) {

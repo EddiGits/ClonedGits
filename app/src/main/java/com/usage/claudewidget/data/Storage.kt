@@ -287,6 +287,23 @@ class Storage private constructor(
         get() = snapshot.getString("app_releases", null)
         set(v) = snapshot.edit().putString("app_releases", v).apply()
 
+    /** The version of each app that already came up as a pop-up. */
+    var shownUpdates: Map<String, String>
+        get() = texts("shown_updates")
+        set(v) = snapshot.edit().putString("shown_updates", JSONObject(v).toString()).apply()
+
+    /** What is new in the version that waits, for each app: the version in the first line. */
+    var updateNotes: Map<String, String>
+        get() = texts("update_notes")
+        set(v) = snapshot.edit().putString("update_notes", JSONObject(v).toString()).apply()
+
+    private fun texts(name: String): Map<String, String> = try {
+        val o = JSONObject(snapshot.getString(name, null) ?: "{}")
+        o.keys().asSequence().associateWith { o.getString(it) }
+    } catch (_: Exception) {
+        emptyMap()
+    }
+
     /** What GitHub said about [appsKey] last time, in words; null when it was fine. */
     var appsKeyProblem: String?
         get() = snapshot.getString("apps_key_problem", null)

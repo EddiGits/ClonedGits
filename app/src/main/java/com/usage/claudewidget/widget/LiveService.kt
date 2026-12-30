@@ -28,6 +28,7 @@ import com.usage.claudewidget.alert.CalendarReminders
 import com.usage.claudewidget.alert.EndAlerts
 import com.usage.claudewidget.alert.Reminders
 import com.usage.claudewidget.data.Storage
+import com.usage.claudewidget.update.UpdateNews
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,6 +64,7 @@ class LiveService : Service() {
             // An alert that came up while the phone was locked shows now.
             if (intent.action == Intent.ACTION_USER_PRESENT) scope.launch {
                 EndAlerts.check(applicationContext)
+                UpdateNews.check(applicationContext)
                 Reminders.check(applicationContext, unlocked = true)
             }
             look()

@@ -3,6 +3,7 @@ package com.usage.claudewidget.work
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.usage.claudewidget.update.UpdateNews
 import com.usage.claudewidget.update.Updates
 import com.usage.claudewidget.widget.UsageWidget
 import kotlinx.coroutines.CancellationException
@@ -14,6 +15,7 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) :
     override suspend fun doWork(): Result = try {
         Updates.check(applicationContext)
         UsageWidget.updateAll(applicationContext)
+        UpdateNews.check(applicationContext)
         Result.success()
     } catch (e: CancellationException) {
         throw e

@@ -55,7 +55,7 @@ import com.usage.claudewidget.todo.TodoChange
 import com.usage.claudewidget.todo.TodoList
 import kotlinx.coroutines.delay
 
-private val GREEN = Color(0xFF5FE0A0)
+internal val GREEN = Color(0xFF5FE0A0)
 private val BLUE = Color(0xFFA5B4FF)
 
 /** Done items that show; the older ones are still kept for a while. */
