@@ -27,6 +27,8 @@
     <color name="tile_green_end">#0517976C</color>
     <color name="tile_blue">#3D5B6CF5</color>
     <color name="tile_blue_end">#055B6CF5</color>
+    <color name="button_todo">#FF0E7A54</color>
+    <color name="button_todo_tone">#2E17976C</color>
     <color name="button_chat">#FFB5482A</color>
     <color name="button_chat_tone">#2EC2502F</color>
     <color name="button_menu">#FF3E5BD6</color>

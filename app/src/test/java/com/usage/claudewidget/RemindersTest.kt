@@ -52,6 +52,16 @@ class RemindersTest {
         assertEquals("b", due(all, mapOf("a" to ReminderMark(DONE, 0)), unlocked = true))
     }
 
+    @Test fun theListShowsWhatIsStillToCome() {
+        val all = listOf(r("1 a", now + hour), r("2 a", now + 24 * hour), r("2 b", now + 48 * hour), r("3 a", now - hour), r("4 a", now - 30 * hour), r("5 a", now - hour))
+        fun shown(marks: Map<String, ReminderMark>) = Reminders.coming(all, marks, now).joinToString { "${it.reminder.key} ${(it.at - now) / minute}" }
+        assertEquals("one that repeats is there once", "3 a -60, 5 a -60, 1 a 60, 2 a 1440", shown(emptyMap()))
+        assertEquals(
+            "3 a -60, 5 a 10, 2 b 2880",
+            shown(mapOf("1 a" to ReminderMark(DONE, 0), "2 a" to ReminderMark(DONE, 0), "3 a" to ReminderMark(AT_UNLOCK, 3), "5 a" to ReminderMark(now + 10 * minute, 0))),
+        )
+    }
+
     @Test fun theAlarmIsForTheNextOne() {
         val all = listOf(r("a", now - hour), r("b", now + hour), r("c", now + 2 * hour))
         assertEquals(now + hour, Reminders.next(all, emptyMap(), now))

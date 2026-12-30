@@ -12,6 +12,7 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import com.usage.claudewidget.R
 import com.usage.claudewidget.data.Storage
+import com.usage.claudewidget.todo.Todos
 import com.usage.claudewidget.widget.LiveService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,13 +42,13 @@ interface ReminderSource {
     /** False while the user still has to allow or connect it. */
     fun isReady(context: Context): Boolean
 
-    /** The ones of the last day and the coming week, from what is on the phone. */
-    fun read(context: Context, now: Long): List<Reminder>
+    /** The ones of the last day and the coming [days], from what is on the phone. */
+    fun read(context: Context, now: Long, days: Int = 7): List<Reminder>
 }
 
 /**
- * Brings up the user's reminders as a pop-up, with the screen off or on. Where they come from is up to
- * [source]; what was answered is kept in this app.
+ * Brings up the user's reminders as a pop-up, with the screen off or on. They come from [source] and
+ * from the to-do list; what was answered is kept in this app.
  */
 object Reminders {
     val source: ReminderSource = CalendarReminders
@@ -61,11 +62,14 @@ object Reminders {
     private const val DAY = 24 * HOUR
     const val AGAIN = 10 * MINUTE
     private const val TIMES = 3
+    /** How far ahead the list looks. */
+    private const val LIST_DAYS = 60
     private const val CHANNEL = "reminders"
     /** With the key of the reminder as its tag. */
     const val NOTIFICATION = 3
 
-    fun isOn(context: Context): Boolean = Storage.get(context).reminders && source.isReady(context)
+    /** Whether something may come up: from the calendar, once it's allowed, or from the to-do list. */
+    fun isOn(context: Context): Boolean = Storage.get(context).reminders && (source.isReady(context) || Todos.reminders(context).isNotEmpty())
 
     /**
      * Shows what is due and sets the alarm for what comes next. Call it when either may have changed;
@@ -75,7 +79,7 @@ object Reminders {
     fun check(context: Context, unlocked: Boolean = false) {
         val app = context.applicationContext
         val now = System.currentTimeMillis()
-        val all = if (isOn(app)) source.read(app, now) else emptyList()
+        val all = if (!isOn(app)) emptyList() else (if (source.isReady(app)) source.read(app, now) else emptyList()) + Todos.reminders(app)
         val marks = Storage.get(app).reminderMarks
         setAlarm(app, next(all, marks, now))
         val due = due(all, marks, now, since(app, now), unlocked)
@@ -107,6 +111,26 @@ object Reminders {
     fun next(all: List<Reminder>, marks: Map<String, ReminderMark>, now: Long): Long? =
         all.map { marks[it.key]?.until ?: it.at }.filter { it > now && it < AT_UNLOCK }.minOrNull()
 
+    /** One to show in a list, with when it comes up, or came up without an answer. */
+    data class Coming(val reminder: Reminder, val at: Long)
+
+    /** Those of the calendar that are still to be answered, for the pop-up with the to-do list. Not on the main thread. */
+    fun coming(context: Context, now: Long = System.currentTimeMillis()): List<Coming> =
+        if (!source.isReady(context)) emptyList() else coming(source.read(context, now, LIST_DAYS), Storage.get(context).reminderMarks, now)
+
+    /** One that repeats is there once, with its next time. */
+    fun coming(all: List<Reminder>, marks: Map<String, ReminderMark>, now: Long): List<Coming> = all.mapNotNull { r ->
+        val mark = marks[r.key]
+        when {
+            mark?.until == DONE -> null
+            r.at > now -> Coming(r, r.at)
+            r.at <= now - DAY -> null
+            // Put off, or else it came up and waits for an answer.
+            mark != null && mark.shown == 0 && mark.until > now -> Coming(r, mark.until)
+            else -> Coming(r, r.at)
+        }
+    }.sortedBy { it.at }.distinctBy { it.reminder.key.substringBefore(' ') }
+
     /** It comes again until it is answered, but not all night long. */
     fun shownOnce(mark: ReminderMark?, now: Long): ReminderMark {
         val times = (mark?.shown ?: 0) + 1
@@ -118,7 +142,16 @@ object Reminders {
         marks + shown.associate { it.key to shownOnce(marks[it.key], now) }
     }
 
-    fun done(context: Context, reminder: Reminder) = change(context) { it + (reminder.key to ReminderMark(DONE, 0)) }
+    fun done(context: Context, reminder: Reminder) {
+        change(context) { it + (reminder.key to ReminderMark(DONE, 0)) }
+        Todos.onReminderDone(context, reminder)
+    }
+
+    /** Takes a [done] back. One whose time has passed comes up again in a while, not on the spot. */
+    fun undone(context: Context, reminder: Reminder) = change(context) {
+        val now = System.currentTimeMillis()
+        if (reminder.at > now) it - reminder.key else it + (reminder.key to ReminderMark(now + AGAIN, 0))
+    }
 
     fun snooze(context: Context, reminder: Reminder, minutes: Int) =
         change(context) { it + (reminder.key to ReminderMark(System.currentTimeMillis() + minutes * MINUTE, 0)) }

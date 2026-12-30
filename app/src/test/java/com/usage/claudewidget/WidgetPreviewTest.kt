@@ -390,12 +390,12 @@ class WidgetPreviewTest {
     @Test fun drawPhoneWidth() =
         draw("phone-width", full, 300, 480, "Claude weekly", "Resets in 4d · ", "58%", "Resets in 12d · ", "16%")
     @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude", "58%", "ElevenLabs monthly", REFRESH)
-    @Test fun drawNarrowest() = draw("narrowest", weekly, 180, 360, "Claude", REFRESH, "6:06 PM", "Search in Nova", "Claude Duet channels", "Claude Code sessions", "Change this widget", "Lock the phone", "Open Eddi Station")
-    @Test fun drawShort() = draw("short", full, 370, 200, "Claude 5-hour", "31%", "6:06 PM", "Search in Nova", "Change this widget")
+    @Test fun drawNarrowest() = draw("narrowest", weekly, 180, 360, "Claude", REFRESH, "6:06 PM", "Search in Nova", "Claude Duet channels", "Claude Code sessions", "Reminders and to-do list", "Change this widget", "Lock the phone", "Open Eddi Station")
+    @Test fun drawShort() = draw("short", full, 370, 200, "Claude 5-hour", "31%", "6:06 PM", "Search in Nova", "Reminders and to-do list", "Change this widget")
     @Test fun drawShortAndNarrow() =
         draw("short-narrow", weekly, 180, 200, "Claude", "Search in Nova", "Claude Code sessions", "Lock the phone", hidden = listOf("6:06 PM", "Change this widget"))
     @Test fun thePencilCanBeSwitchedOff() =
-        draw("no-pencil", weekly.copy(editButton = false), 300, 420, "Search in Nova", "Lock the phone", hidden = listOf("Change this widget"))
+        draw("no-pencil", weekly.copy(editButton = false, todoButton = false), 300, 420, "Search in Nova", "Lock the phone", hidden = listOf("Change this widget", "Reminders and to-do list"))
     @Test fun drawNotConnected() =
         draw("not-connected", notConnected, 370, 380, "Claude weekly", "Manus", "Tap to connect")
     @Test fun drawWithoutClaude() = draw("without-claude", mixed, 370, 340, "Claude", "Tap to sign in", "ChatGPT weekly")
@@ -439,14 +439,19 @@ class WidgetPreviewTest {
     }
 
     /** Where the picture that [says] this is, in dp from the top of [view]. */
-    private fun place(view: ViewGroup, says: String): ClosedFloatingPointRange<Float> {
+    private fun place(view: ViewGroup, says: String) = placeIfThere(view, says)!!
+
+    /** A list holds only the rows that show. */
+    private fun placeIfThere(view: ViewGroup, says: String): ClosedFloatingPointRange<Float>? {
         fun find(v: View): View? = when {
             v is ImageView && v.contentDescription?.toString() == says -> v
             v is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
             else -> null
         }
         val rect = android.graphics.Rect()
-        find(view)!!.let { it.getDrawingRect(rect); view.offsetDescendantRectToMyCoords(it, rect) }
+        val found = find(view) ?: return null
+        found.getDrawingRect(rect)
+        view.offsetDescendantRectToMyCoords(found, rect)
         return rect.top / SCALE..rect.bottom / SCALE
     }
 
@@ -464,6 +469,13 @@ class WidgetPreviewTest {
         draw("high-many-rows", iconRows.copy(bottomBar = false), 335, 495, "ChatGPT API monthly", "17d")
         draw("high-update", six.copy(updates = listOf("Eddi Station")), 335, 495, "ChatGPT API monthly", "Update Eddi Station")
         draw("high-red", six.copy(ring = RingVolume(0, RingVolume.Mode.VIBRATES)), 335, 495, "82%", "Vibrate")
+    }
+    /** With more rows than fit, the last one that shows is a whole one. */
+    @Test @Config(sdk = [34], qualifiers = "+night") fun aLowerWidgetEndsOnAWholeRow() {
+        val view = drawn("whole-rows", iconRows, 335, 480, "58% used", "Reminders and to-do list") as ViewGroup
+        val end = place(view, "Open battery settings").start - 26f // the tile's edge, the gap and the card's edge
+        assertTrue("the fifth is whole", place(view, "16% used").endInclusive <= end)
+        assertTrue("the sixth is below", (placeIfThere(view, "31% used")?.start ?: end) >= end)
     }
     @Test fun drawHighByDay() = draw(
         "high-day", iconRows.copy(bottomBar = false, services = iconRows.services.map { s -> s.copy(meters = s.meters.filterNot { "5-hour" in it.label }) }),
@@ -573,7 +585,7 @@ class WidgetPreviewTest {
             BlackTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().glow(Glow.SETTINGS).padding(16.dp)) {
-                        Header("Eddi Station", "Version 1.20")
+                        Header("Eddi Station", "Version 1.21")
                         Sections(groups, open, onToggle = { open = if (it in open) open - it else open + it }) {
                             AppRows(apps, hidden = emptySet(), editing = false, onUpdate = {}, onHide = {})
                         }

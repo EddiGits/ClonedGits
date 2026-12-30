@@ -78,7 +78,7 @@ fun ReminderSection(visits: Int) {
         storage.remindersSince = 0L
         changed()
     }
-    Quiet("Events in your calendar with ${CalendarReminders.WORD} in their description come up at their time, with Done and Snooze. Others are left alone.")
+    Quiet("Events in your calendar with ${CalendarReminders.WORD} in their description come up at their time, with Done and Snooze, and so does what is on your to-do list with a time. Others are left alone.")
     if (on && !mayRead) {
         Text("Android wants your okay once, to read the calendar on this phone.", style = MaterialTheme.typography.bodyMedium)
         Button(onClick = { ask.launch(Manifest.permission.READ_CALENDAR) }) { Text("Allow the calendar") }

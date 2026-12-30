@@ -6,6 +6,9 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.usage.claudewidget.alert.ReminderMark
 import com.usage.claudewidget.services.ServiceSnapshot
+import com.usage.claudewidget.todo.Todo
+import com.usage.claudewidget.todo.TodoChange
+import com.usage.claudewidget.todo.TodoList
 import com.usage.claudewidget.widget.Battery
 import com.usage.claudewidget.widget.DayMarks
 import com.usage.claudewidget.widget.DisplayMode
@@ -156,7 +159,24 @@ class Storage private constructor(
         get() = secure.getString("popup_sender", null)
         set(v) = secure.edit().putString("popup_sender", v).apply()
 
-    /** Pop-ups for the reminders in the phone's calendar. */
+    /** The user's to-do list. Encrypted, as it is theirs alone. */
+    var todos: List<Todo>
+        get() = TodoList.fromJson(secure.getString("todos", null))
+        set(v) = secure.edit().putString("todos", TodoList.toJson(v)).apply()
+
+    /** Changes to it that the user's sender doesn't have yet, in their order. */
+    var todoWaiting: List<TodoChange>
+        get() = runCatching {
+            JSONArray(secure.getString("todo_waiting", null) ?: "[]").let { all -> (0 until all.length()).mapNotNull { TodoChange.fromJson(all.getJSONObject(it)) } }
+        }.getOrDefault(emptyList())
+        set(v) = secure.edit().putString("todo_waiting", JSONArray(v.map { it.toJson() }).toString()).apply()
+
+    /** The widget's button for that list. */
+    var todoButton: Boolean
+        get() = snapshot.getBoolean("todo_button", true)
+        set(v) = snapshot.edit().putBoolean("todo_button", v).apply()
+
+    /** Pop-ups for the reminders in the phone's calendar and for what is on the list with a time. */
     var reminders: Boolean
         get() = snapshot.getBoolean("reminders", true)
         set(v) = snapshot.edit().putBoolean("reminders", v).apply()

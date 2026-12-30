@@ -21,7 +21,7 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- For the reminders: they are in the phone's calendar, which is only read, and come up on time. -->
+    <!-- For the reminders: they are in the phone's calendar, which is only read, or on the to-do list, and come up on time. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
@@ -91,6 +91,16 @@
             android:taskAffinity=""
             android:configChanges="orientation|screenSize|screenLayout|uiMode"
             android:theme="@style/Theme.ClaudeUsage.Popup" />
+
+        <activity
+            android:name=".ui.TodoActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|uiMode"
+            android:theme="@style/Theme.ClaudeUsage.Popup"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- For the widget's lock: says once what to switch on in Android's settings. -->
         <activity

@@ -199,7 +199,7 @@ private fun GroupChips(book: SessionBook, except: String?, onNew: () -> Unit, on
 }
 
 @Composable
-private fun Chip(text: String, color: Color?, picked: Boolean, onClick: () -> Unit) {
+internal fun Chip(text: String, color: Color?, picked: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.height(36.dp).clip(CircleShape).background(if (picked) colors.primary.copy(alpha = 0.25f) else colors.surfaceContainerHighest)
@@ -275,7 +275,7 @@ private fun PasteList(start: String, book: SessionBook, onChange: (SessionBook, 
 }
 
 @Composable
-private fun Title(text: String) = Text(
+internal fun Title(text: String) = Text(
     text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
     modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 2.dp),
 )
@@ -286,7 +286,7 @@ private fun Note(text: String) = Text(
 )
 
 @Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit) = OutlinedTextField(
+internal fun Field(label: String, value: String, onChange: (String) -> Unit) = OutlinedTextField(
     value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
 )
@@ -296,7 +296,7 @@ private fun SheetButton(text: String, enabled: Boolean, onClick: () -> Unit) =
     Button(enabled = enabled, onClick = onClick, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) { Text(text) }
 
 @Composable
-private fun Option(iconRes: Int, text: String, color: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
+internal fun Option(iconRes: Int, text: String, color: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp).height(44.dp),
         verticalAlignment = Alignment.CenterVertically,

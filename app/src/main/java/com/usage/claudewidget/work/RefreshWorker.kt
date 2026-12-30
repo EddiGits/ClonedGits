@@ -8,6 +8,7 @@ import com.usage.claudewidget.alert.Reminders
 import com.usage.claudewidget.data.FetchResult
 import com.usage.claudewidget.data.UsageRepository
 import com.usage.claudewidget.services.Services
+import com.usage.claudewidget.todo.Todos
 import com.usage.claudewidget.update.Updates
 import com.usage.claudewidget.widget.LiveService
 import com.usage.claudewidget.widget.UsageWidget
@@ -37,6 +38,8 @@ class RefreshWorker(context: Context, params: WorkerParameters) :
         // Snapshot + authState are already persisted by the repository; just re-render.
         UsageWidget.updateAll(applicationContext)
         EndAlerts.check(applicationContext)
+        // What Claude changed while the phone couldn't be told, and what couldn't be sent.
+        Todos.sync(applicationContext)
         return when (result) {
             is FetchResult.Success, is FetchResult.NeedsLogin -> Result.success()
             is FetchResult.Soft -> Result.retry() // transient; let WorkManager back off

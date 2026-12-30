@@ -97,6 +97,7 @@ internal enum class Glow(val left: Color, val right: Color) {
     SETTINGS(Color(0xFF7C5CF0), Color(0xFF4C7DF0)),
     SESSIONS(Color(0xFF4C7DF0), Color(0xFF18A58A)),
     CHANNELS(Color(0xFFE8704F), Color(0xFFD34C8B)),
+    TODO(Color(0xFF18A58A), Color(0xFF4C7DF0)),
     UPDATES(Color(0xFF18A58A), Color(0xFF4C7DF0)),
     ALERT(Color(0xFFE8704F), Color(0xFFE0A000)),
 }

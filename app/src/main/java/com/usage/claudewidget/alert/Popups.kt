@@ -11,6 +11,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.usage.claudewidget.R
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.services.Http
+import com.usage.claudewidget.todo.Todos
 import org.json.JSONObject
 import java.security.SecureRandom
 import java.util.Base64
@@ -48,6 +49,7 @@ object Popups {
         s.popupKey = key
         s.popupSender = home
         listen(context)
+        Todos.onConnected(context)
         return null
     }
 
@@ -59,6 +61,8 @@ object Popups {
         if (UpdatePush.isSetUp(context)) runCatching { FirebaseMessaging.getInstance().unsubscribeFromTopic(PopupKey.topic(key)) }
         s.popupKey = null
         s.popupSender = null
+        // The to-do list stays on the phone.
+        s.todoWaiting = emptyList()
     }
 
     /** Sends one all the way round, or says why it can't. */

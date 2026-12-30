@@ -34,6 +34,7 @@ import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.lock.LockActivity
 import com.usage.claudewidget.lock.PhoneLock
 import com.usage.claudewidget.services.Services
+import com.usage.claudewidget.todo.Todos
 import com.usage.claudewidget.widget.LiveService
 import com.usage.claudewidget.widget.DayMarks
 import com.usage.claudewidget.widget.DisplayMode
@@ -163,6 +164,25 @@ fun EditSection(visits: Int) {
             Intent(context, ChannelsActivity::class.java).setAction(ChannelsActivity.ACTION_PICK).putExtra(ChannelsActivity.ONLY_PICK, true)
         )
     }) { Text(if (name == null) "Choose the chat" else "Choose another chat") }
+}
+
+/** The reminders and the to-do list are a pop-up of their own; here is only its button. */
+@Composable
+fun TodoSection() {
+    val context = LocalContext.current
+    val storage = remember { Storage.get(context) }
+    val changed = redraw()
+    var on by remember { mutableStateOf(storage.todoButton) }
+    SwitchRow("Their button on the widget", on) {
+        on = it
+        storage.todoButton = it
+        changed()
+    }
+    Quiet(
+        "It opens your coming reminders with the to-do list below them. One on the list with a time comes up as a reminder too. " + if (Todos.isShared(context)) "Your Claude sessions can see the list and change it when you ask."
+        else "Connect your sender under Pop-ups from Claude, and your Claude sessions can change it too.",
+    )
+    OutlinedButton(onClick = { context.startActivity(Intent(context, TodoActivity::class.java)) }) { Text("Open the list") }
 }
 
 /** The widget's lock, which has to be switched on in Android's settings once. [visits] goes up when the user comes back from it. */

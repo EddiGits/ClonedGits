@@ -151,7 +151,7 @@ test('Claude finds the sign-in, signs in once and sends by its own key', async (
   const rpc = async (method, params) => (await s.ask('/mcp', { key: mine, body: { jsonrpc: '2.0', id: 1, method, params } })).json()
   assert.equal((await rpc('initialize', { protocolVersion: '2025-06-18' })).result.protocolVersion, '2025-06-18')
   assert.equal((await s.ask('/mcp', { key: mine, body: { jsonrpc: '2.0', method: 'notifications/initialized' } })).status, 202)
-  assert.equal((await rpc('tools/list')).result.tools[0].name, 'show_popup')
+  assert.deepEqual((await rpc('tools/list')).result.tools.map((t) => t.name), ['show_popup', 'see_todo_list', 'change_todo_list'])
   assert.equal((await rpc('tools/call', { name: 'show_popup', arguments: { title: 'Which color?', kind: 'question' } })).result.isError, undefined)
   assert.deepEqual([shown(s.sent[0]).title, shown(s.sent[0]).kind], ['Which color?', 'question'])
   assert.equal((await rpc('tools/call', { name: 'show_popup', arguments: { title: 'x', kind: 'y' } })).result.isError, true)
@@ -179,4 +179,82 @@ test('names a hook by its folder, and whoever gives no name', async () => {
     await s.ask('/send', { key, body: { from, title: 'x', kind: 'done' } })
     assert.equal(shown(s.sent.at(-1)).from, name)
   }
+})
+
+/** The connector as Claude uses it, signed in. */
+async function claude(s) {
+  const { access_token: mine } = await (await (await signIn(s)).swap()).json()
+  return async (name, args = {}) => (await (await s.ask('/mcp', { key: mine, body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } } })).json()).result
+}
+const phone = async (s, ...changes) => (await (await s.ask('/list', { key, body: { changes, zone: 'Asia/Kolkata' } })).json()).items
+
+test('the phone and Claude change one list', async () => {
+  const s = start()
+  await s.setUp()
+  assert.deepEqual(await phone(s), [])
+  await phone(s, { do: 'add', id: 'milk', title: 'Buy  milk\n' }, { do: 'add', id: 'bread', title: 'Buy bread' })
+  assert.equal(s.sent.length, 0, 'the phone needs no message about its own changes')
+  const ask = await claude(s)
+  const seen = (await ask('see_todo_list')).content[0].text
+  assert.ok(seen.includes('- milk: "Buy milk"') && seen.includes('Asia/Kolkata'), seen)
+  const said = await ask('change_todo_list', { changes: [
+    { do: 'add', title: 'Call the plumber', time: '2030-01-31T18:00:00+05:30', before: 'milk' }, { do: 'tick', id: 'milk' }, { do: 'edit', id: 'bread', title: 'Buy rye bread' },
+  ] })
+  assert.ok(!said.isError && said.content[0].text.includes('comes up 2030-01-31 18:00'), said.content[0].text)
+  const [plumber, milk, bread] = await phone(s)
+  assert.deepEqual([plumber.title, plumber.at, bread.title], ['Call the plumber', Date.parse('2030-01-31T12:30:00Z'), 'Buy rye bread'])
+  assert.ok(milk.done > 0)
+  assert.deepEqual([s.sent.length, s.sent[0].data, s.sent[0].android.priority], [1, { list: 'changed' }, 'NORMAL'])
+  await phone(s, { do: 'move', id: 'bread', before: plumber.id }, { do: 'untick', id: 'milk' }, { do: 'edit', id: plumber.id, at: null }, { do: 'move', id: 'milk', before: null })
+  assert.deepEqual(await phone(s), [{ id: 'bread', title: 'Buy rye bread' }, { id: plumber.id, title: 'Call the plumber' }, { id: 'milk', title: 'Buy milk' }])
+})
+
+test('the list is sealed, outlives a new connection of the same phone, and goes with a disconnect', async () => {
+  const s = start()
+  await s.setUp()
+  await phone(s, { do: 'add', id: 'milk', title: 'Buy milk' })
+  assert.ok(!JSON.stringify([...s.store.m]).includes('milk'))
+  await s.setUp()
+  assert.equal((await phone(s)).length, 1)
+  assert.equal((await s.ask('/list', { key: randomBytes(32).toString('base64url'), body: { changes: [] } })).status, 401)
+  await s.ask('/setup', { method: 'DELETE', key })
+  assert.equal(s.store.m.size, 0)
+})
+
+test('changes sent twice count once, and one bad change of the phone holds up no other', async () => {
+  const s = start()
+  await s.setUp()
+  const add = { do: 'add', id: 'milk', title: 'Buy milk' }
+  assert.equal((await phone(s, add, add, { do: 'tick', id: 'gone' }, { do: 'x', id: 'milk' }, null, { do: 'add', id: 'bread', title: 'Bread' })).length, 2)
+  assert.equal((await phone(s, { do: 'remove', id: 'milk' }, add)).length, 1)
+  await Promise.all(Array.from({ length: 20 }, (_, i) => phone(s, { do: 'add', id: `item-${i}`, title: `Item ${i}` })))
+  assert.equal((await phone(s)).length, 21, 'none is lost when many come at once')
+})
+
+test('Claude\u2019s changes are made together or not at all', async () => {
+  const s = start()
+  await s.setUp()
+  await phone(s, { do: 'add', id: 'milk', title: 'Buy milk' })
+  const ask = await claude(s)
+  for (const bad of [
+    { do: 'tick', id: 'none' }, { do: 'add', title: '' }, { do: 'add', title: 'x', time: 'tomorrow' }, { do: 'add', title: 'x', time: '2030-01-31T18:00:00' }, { do: 'edit', id: 'milk' },
+    { do: 'remove' }, { do: 'add', title: 'x', before: 'none' }, { do: 'add', title: 'x', url: 'y' }, 5,
+  ]) assert.equal((await ask('change_todo_list', { changes: [{ do: 'add', title: 'Good' }, bad] })).isError, true, JSON.stringify(bad))
+  assert.equal((await ask('change_todo_list', {})).isError, true)
+  assert.equal((await phone(s)).length, 1)
+  s.fail(500)
+  assert.equal((await ask('change_todo_list', { changes: [{ do: 'add', title: 'Soon', time: new Date(Date.now() + 3_600_000).toISOString() }] })).isError, undefined, 'the change stands without the message')
+  assert.equal(s.sent.at(-1).android.priority, 'HIGH')
+  assert.equal((await phone(s)).length, 2)
+})
+
+test('a full list takes the oldest done item off, and old done ones go by themselves', async () => {
+  const s = start()
+  await s.setUp()
+  const day = 86_400_000
+  await phone(s, ...Array.from({ length: 199 }, (_, i) => ({ do: 'add', id: `item-${i}`, title: '\u0b85'.repeat(300) })), { do: 'add', id: 'done', title: 'Done', done: Date.now() - day })
+  const items = await phone(s, { do: 'add', id: 'one-more', title: 'One more' }, { do: 'add', id: 'too-many', title: 'Too many' })
+  assert.deepEqual([items.length, items.at(-1).id, [...items[0].title].length], [200, 'one-more', 200])
+  await phone(s, { do: 'tick', id: 'item-0', done: Date.now() - 31 * day })
+  assert.equal((await phone(s)).length, 199)
 })

@@ -13,6 +13,12 @@ It takes at most 10 pop-ups a minute and 150 a day. What it stores is sealed wit
 
 Claude Code that is signed in with the same Claude account has the connector by itself, and so do chats. Ask for a pop-up in plain words, or let a hook send one: [`hooks-example.json`](hooks-example.json) goes into `~/.claude/settings.json`. It uses the connector, so no key lies on the computer. It names the pop-up after the folder and comes when Claude needs an okay, and when it has finished and waits. For one after every single answer, use the `Stop` event with `"text": "${last_assistant_message}"` instead of the second part. `server` is the connector's name as `/mcp` shows it.
 
+## The to-do list
+
+The connector has two more tools, `see_todo_list` and `change_todo_list`, for the to-do list in Eddi Station. Claude is told to add only what you asked for. The list is sealed like the rest, holds up to 200 items, and drops the ticked ones after 30 days.
+
+To update an older sender, upload the new `worker.js` over it. The phone and Claude stay connected, and only Claude sessions started after that see the new tools.
+
 ## Tests
 
 `node --test worker.test.mjs`

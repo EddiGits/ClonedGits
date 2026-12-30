@@ -45,6 +45,7 @@ import com.usage.claudewidget.ui.ChannelsActivity
 import com.usage.claudewidget.ui.MainActivity
 import com.usage.claudewidget.ui.SearchActivity
 import com.usage.claudewidget.ui.SessionsActivity
+import com.usage.claudewidget.ui.TodoActivity
 import com.usage.claudewidget.ui.UpdateActivity
 import com.usage.claudewidget.update.updateText
 
@@ -75,6 +76,7 @@ data class WidgetState(
     val claudeOldAsOf: String? = null,
     val bottomBar: Boolean = true,
     val editButton: Boolean = true,
+    val todoButton: Boolean = true,
     /** Address of the chat that the pencil opens; null until the user picked one. */
     val editChat: String? = null,
     /** Null while its bar is switched off. */
@@ -133,6 +135,8 @@ internal val TALL_MIN_HEIGHT = 250.dp
 /** From here on the rows can share the height that is there, instead of leaving a gap below them. */
 internal val ROOMY_MIN_HEIGHT = 440.dp
 private val LOW_ROW = 40.dp
+/** What a row of icons takes in a list, with the gap below it. */
+private val LIST_ROW = 44.dp
 private val HIGH_ROW = 84.dp
 private val PANEL_PADDING = 8.dp
 private val TILE_HEIGHT = 64.dp
@@ -237,8 +241,12 @@ private fun FullLayout(s: WidgetState, size: DpSize, real: DpSize, scrolls: Bool
     val tileRows = if (phone == 2 && inner < TWO_TILES_MIN_WIDTH) 2 else minOf(phone, 1)
     val rest = EDGE * 2 + PANEL_PADDING * 2 + (TILE_HEIGHT + 8.dp) * tileRows + (if (s.bottomBar) 40.dp else 0.dp) +
         (if (s.updates.isNotEmpty()) 44.dp else 0.dp) + 8.dp + stripHeight(width) * 2 + 6.dp
-    val each = (real.height - rest) / rows.size.coerceAtLeast(1)
+    val forRows = real.height - rest
+    val each = forRows / rows.size.coerceAtLeast(1)
     val shares = panel && size.height >= ROOMY_MIN_HEIGHT && s.mode == DisplayMode.BOTH && rows.size <= 10 && each >= LOW_ROW && each <= HIGH_ROW
+    // With more rows than fit, those that show are as high as makes the last of them a whole one.
+    val fit = (forRows / LIST_ROW).toInt()
+    val inList = if (panel && s.mode == DisplayMode.BOTH && fit in 1 until rows.size) GlanceModifier.height(forRows / fit) else GlanceModifier
 
     Column(modifier = GlanceModifier.fillMaxSize()) {
         Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
@@ -247,8 +255,8 @@ private fun FullLayout(s: WidgetState, size: DpSize, real: DpSize, scrolls: Bool
             when {
                 shares -> Column(modifier = inside) { rows.forEach { row -> row(GlanceModifier.defaultWeight()) } }
                 // A list, so a small widget scrolls instead of cutting services off.
-                scrolls -> LazyColumn(modifier = inside) { items(rows) { row -> row(GlanceModifier) } }
-                else -> Column(modifier = inside) { rows.forEach { row -> row(GlanceModifier) } }
+                scrolls -> LazyColumn(modifier = inside) { items(rows) { row -> row(inList) } }
+                else -> Column(modifier = inside) { rows.forEach { row -> row(inList) } }
             }
         }
         if (phone > 0 && tall) {
@@ -262,7 +270,7 @@ private fun FullLayout(s: WidgetState, size: DpSize, real: DpSize, scrolls: Bool
         if (s.updates.isNotEmpty()) UpdateButton(updateText(s.updates, inner.value - 24f))
         Spacer(GlanceModifier.height(8.dp))
         if (tall) {
-            TimeRow(s.updated, width)
+            TimeRow(s, width)
             Spacer(GlanceModifier.height(6.dp))
             LastRow(s, openApp, width)
         } else OnlyRow(s, openApp, width)
@@ -549,12 +557,15 @@ private fun UpdateButton(text: String) {
 
 /** Last check and refresh on the left, the two lists on the right. */
 @Composable
-private fun TimeRow(updated: String?, width: Dp) {
+private fun TimeRow(s: WidgetState, width: Dp) {
     val height = stripHeight(width)
+    val side = sideWidth(width)
     Row(modifier = GlanceModifier.fillMaxWidth().height(height), verticalAlignment = Alignment.CenterVertically) {
-        TimeAndRefresh(updated, height, small = width < WIDE_MIN_WIDTH)
+        TimeAndRefresh(s.updated, height, small = width < WIDE_MIN_WIDTH)
         Spacer(GlanceModifier.defaultWeight())
-        Lists(sideWidth(width), height)
+        // A narrow widget has its place for it in the last row.
+        if (s.todoButton && width >= WIDE_MIN_WIDTH) TodoButton(side, height)
+        Lists(side, height)
     }
 }
 
@@ -565,6 +576,7 @@ private fun LastRow(s: WidgetState, openApp: Action, width: Dp) {
     val side = sideWidth(width)
     Row(modifier = GlanceModifier.fillMaxWidth().height(height), verticalAlignment = Alignment.CenterVertically) {
         Box(modifier = GlanceModifier.defaultWeight()) { SearchBar(labeled = width >= WIDE_MIN_WIDTH, height) }
+        if (s.todoButton && width < WIDE_MIN_WIDTH) TodoButton(side, height)
         if (s.editButton) EditIcon(s.editChat, side, height)
         SettingsAndLock(openApp, side, height)
     }
@@ -574,11 +586,12 @@ private fun LastRow(s: WidgetState, openApp: Action, width: Dp) {
 @Composable
 private fun OnlyRow(s: WidgetState, openApp: Action, width: Dp) {
     val height = stripHeight(width)
-    val side = if (width >= FULL_TEXT_MIN_WIDTH) 34.dp else sideWidth(width) - if (width >= WIDE_MIN_WIDTH) 8.dp else 4.dp
+    val side = if (width >= FULL_TEXT_MIN_WIDTH) 32.dp else sideWidth(width) - if (width >= WIDE_MIN_WIDTH) 10.dp else 4.dp
     Row(modifier = GlanceModifier.fillMaxWidth().height(height), verticalAlignment = Alignment.CenterVertically) {
         TimeAndRefresh(s.updated.takeIf { width >= FULL_TEXT_MIN_WIDTH }, height, small = true)
         Spacer(GlanceModifier.width(4.dp))
         Box(modifier = GlanceModifier.defaultWeight()) { SearchBar(labeled = false, height) }
+        if (s.todoButton && width >= WIDE_MIN_WIDTH) TodoButton(side, height)
         Lists(side, height)
         if (s.editButton && width >= WIDE_MIN_WIDTH) EditIcon(s.editChat, side, height)
         SettingsAndLock(openApp, side, height)
@@ -610,6 +623,15 @@ private fun TimeAndRefresh(time: String?, height: Dp, small: Boolean) {
             )
         }
     }
+}
+
+@Composable
+private fun TodoButton(side: Dp, height: Dp) {
+    val open = Intent(LocalContext.current, TodoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    RoundButton(
+        R.drawable.ic_todo, "Reminders and to-do list", actionStartActivity(open), side, height,
+        color = ColorProvider(R.color.button_todo), behind = R.drawable.pill_todo,
+    )
 }
 
 @Composable

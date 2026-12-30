@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,9 +18,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.usage.claudewidget.data.ChannelLinks
 
@@ -32,6 +37,10 @@ internal fun <T> DragColumn(
     items: List<T>,
     idOf: (T) -> String,
     onMove: (id: String, to: Int) -> Unit,
+    /** Below each row; the color and [shape] behind the one that is held stop short of it. */
+    gap: Dp = 0.dp,
+    held: Color = MaterialTheme.colorScheme.primaryContainer,
+    shape: Shape = RectangleShape,
     row: @Composable (item: T, handle: Modifier) -> Unit,
 ) {
     val heights = remember { mutableStateMapOf<String, Int>() }
@@ -78,7 +87,8 @@ internal fun <T> DragColumn(
                         .zIndex(if (i == from) 1f else 0f)
                         .onSizeChanged { heights[id] = it.height }
                         .graphicsLayer { translationY = shift }
-                        .background(if (i == from) MaterialTheme.colorScheme.primaryContainer else Color.Transparent),
+                        .padding(bottom = gap)
+                        .background(if (i == from) held else Color.Transparent, shape),
                 ) { row(item, handle) }
             }
         }

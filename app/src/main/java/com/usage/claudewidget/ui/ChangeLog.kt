@@ -9,6 +9,11 @@ private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.21" to listOf(
+        "Your coming reminders and a to-do list behind one button on the widget. Add, tick, edit and drag what is on the list; one with a time comes up as a reminder",
+        "With your sender connected, any of your Claude sessions can see that list and change it when you ask",
+        "A lower widget ends its rows on a whole one; the others are a swipe away",
+    ),
     "1.20" to listOf(
         "A new look for the widget, the sessions, the channels, the settings and the update pop-up: soft light at the top, brighter lines and rings, round buttons",
         "The pop-ups are dark or light with the phone",

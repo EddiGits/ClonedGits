@@ -169,6 +169,7 @@ private object StateReader {
             timeRed = s.timeRed,
             showClaude = claude,
             appName = context.getString(R.string.app_name),
+            todoButton = s.todoButton,
             claudeName = s.rowName(CLAUDE) ?: "Claude",
             mode = s.displayMode,
             needsLogin = !s.isLoggedIn || s.authState == AuthState.NEEDS_LOGIN,

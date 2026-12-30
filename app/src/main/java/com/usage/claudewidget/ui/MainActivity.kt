@@ -48,6 +48,8 @@ import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.data.UsageRepository
 import com.usage.claudewidget.lock.PhoneLock
 import com.usage.claudewidget.services.Services
+import com.usage.claudewidget.todo.TodoList
+import com.usage.claudewidget.todo.Todos
 import com.usage.claudewidget.update.Push
 import com.usage.claudewidget.update.Updates
 import com.usage.claudewidget.widget.DisplayMode
@@ -95,6 +97,7 @@ private const val PHONE = "phone"
 private const val SEARCH = "search"
 private const val LOCK = "lock"
 private const val EDIT = "edit"
+private const val TODO = "todo"
 private const val ALERTS = "alerts"
 private const val REMINDERS = "reminders"
 private const val POPUPS = "popups"
@@ -133,6 +136,7 @@ private fun SetupScreen(addChannels: Boolean, visits: Int) {
                     PHONE -> PhoneSection()
                     SEARCH -> SearchSection()
                     EDIT -> EditSection(visits)
+                    TODO -> TodoSection()
                     LOCK -> LockSection(visits)
                     REMINDERS -> ReminderSection(visits)
                     POPUPS -> PopupSection(visits)
@@ -221,6 +225,11 @@ private fun groups(context: Context, s: Storage, channelsFirst: Boolean): List<S
                         else -> "Off"
                     },
                     R.drawable.ic_battery, color(R.color.reset_soon),
+                ),
+                SectionInfo(
+                    TODO, "Reminders and to-do list",
+                    TodoList.open(s.todos).size.let { if (it == 0) "Nothing left" else "$it left" } + if (Todos.isShared(context)) ", shared with Claude" else "",
+                    R.drawable.ic_todo, color(R.color.button_todo),
                 ),
                 SectionInfo(SEARCH, "Search bar", if (s.searchShortcut == null) "Pick Nova's search once" else "Opens Nova's search", R.drawable.ic_search, gray),
                 SectionInfo(

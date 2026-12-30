@@ -5,6 +5,7 @@ import android.accounts.Account
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.os.Bundle
@@ -30,9 +31,9 @@ object CalendarReminders : ReminderSource {
     override fun isReady(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-    override fun read(context: Context, now: Long): List<Reminder> = runCatching {
+    override fun read(context: Context, now: Long, days: Int): List<Reminder> = runCatching {
         val range = Instances.CONTENT_URI.buildUpon()
-            .also { ContentUris.appendId(it, now - 2 * DAY) }.also { ContentUris.appendId(it, now + 7 * DAY) }.build()
+            .also { ContentUris.appendId(it, now - 2 * DAY) }.also { ContentUris.appendId(it, now + days * DAY) }.build()
         context.contentResolver.query(range, COLUMNS, null, null, null)?.use(::rows)
     }.getOrNull().orEmpty()
 
@@ -60,6 +61,13 @@ object CalendarReminders : ReminderSource {
         else Instant.ofEpochMilli(begin).atZone(ZoneOffset.UTC).toLocalDate().atTime(WHOLE_DAY_AT, 0).atZone(zone).toInstant().toEpochMilli()
         val detail = description.replace(WORD, "", ignoreCase = true).replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim()
         return Reminder("$id $begin", title?.trim().orEmpty().ifEmpty { "Reminder" }, detail.take(300).ifEmpty { null }, at)
+    }
+
+    /** Opens the event in the phone's calendar app, where it is changed or deleted. */
+    fun view(reminder: Reminder): Intent? {
+        val (id, begin) = reminder.key.split(' ').mapNotNull { it.toLongOrNull() }.takeIf { it.size == 2 } ?: return null
+        return Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id))
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     /** The accounts whose calendars are on this phone, to see whether the right one is among them. */

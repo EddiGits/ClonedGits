@@ -105,6 +105,14 @@ An event in a calendar on the phone comes up as a pop-up at its start, over any 
 
 Only events of your own calendars count; an invitation from someone else is ignored. The calendar is read, never changed, and nothing of it leaves the phone. Android asks once for the calendar and once for **Display over other apps**, both under **Reminders** in the app. A new event is heard as soon as the phone's calendar sync brings it, which is mostly quick but not promised, so one for the next few minutes can come late.
 
+The coming ones, up to two months ahead, are also at the top of the pop-up behind the widget's green list button. The circle marks one as done before it comes up; a tap opens the event in the phone's calendar app.
+
+## ✅ To-do list
+
+The green list button on the widget opens it, below the coming reminders. Add something, tick it off, tap it to change it, or drag it by its handle. One with a time comes up as a reminder then. It's kept encrypted on the phone and works without anything else.
+
+With your own sender (below) connected, Claude can read and change the same list from any session or chat, when you ask it to. The sender then keeps a copy, sealed with a key that only the phone and Claude hold; disconnecting deletes that copy, and the phone keeps its own.
+
 ## 💬 Pop-ups from Claude
 
 Any of your Claude sessions can show a pop-up on the phone: done, waiting for you, or needs your answer, with a button that opens the chat. It goes through a sender of your own, a small Cloudflare Worker in [`popup-sender/`](popup-sender/), which Claude uses as a connector. How to set it up is in that folder.

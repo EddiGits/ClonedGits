@@ -434,7 +434,7 @@ private fun SessionRow(
 }
 
 @Composable
-private fun MessageBar(text: String, onUndo: (() -> Unit)?, modifier: Modifier) {
+internal fun MessageBar(text: String, onUndo: (() -> Unit)?, modifier: Modifier) {
     Row(
         modifier.padding(12.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(16.dp))
             .padding(start = 16.dp, end = 4.dp).heightIn(min = 48.dp),
