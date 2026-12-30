@@ -9,6 +9,9 @@ private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.17" to listOf(
+        "Alert Bars is started when the ring volume gets low or the phone is on vibrate or silent; there is a switch under Battery and ring volume",
+    ),
     "1.16" to listOf(
         "Rows without words: the service's icon, one line for the time, the days left and a ring with the percent used",
         "A stroke for each day on the line; pick strokes, dots or nothing under Look of the rows",

@@ -22,6 +22,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.usage.claudewidget.R
+import com.usage.claudewidget.alert.AlertBars
 import com.usage.claudewidget.alert.EndAlerts
 import com.usage.claudewidget.data.Storage
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +39,8 @@ import kotlinx.coroutines.launch
  * Keeps the widget's battery and ring volume lines live. Android tells only a running app that they
  * changed, so this one keeps running, and draws the widget again when what they show changes. With
  * the screen off it waits for the screen, as nobody sees the widget. It also hears when the phone is
- * unlocked, which is when a waiting alert can show.
+ * unlocked, which is when a waiting alert can show, and wakes Alert Bars when the ring volume gets
+ * low, with the screen on or off.
  *
  * Android wants a notification from such a service. From Android 13 on none appears, unless
  * the user allowed notifications for the alerts; it is then a silent one, as on an older Android.
@@ -47,6 +49,9 @@ class LiveService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     /** What the lines should show; a value that is the same as the last one starts nothing. */
     private val shown = MutableStateFlow<Pair<Battery?, RingVolume?>?>(null)
+
+    /** The ring volume by itself, for [AlertBars]; nothing asks for it, Android tells when it changes. */
+    private val ring = MutableStateFlow<RingVolume?>(null)
 
     private val reports = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -62,9 +67,9 @@ class LiveService : Service() {
     }
 
     private fun look() {
-        if (getSystemService(PowerManager::class.java).isInteractive) {
-            shown.value = Battery.read(this) to RingVolume.read(this)
-        }
+        val now = RingVolume.read(this)
+        ring.value = now
+        if (getSystemService(PowerManager::class.java).isInteractive) shown.value = Battery.read(this) to now
     }
 
     override fun onCreate() {
@@ -78,6 +83,12 @@ class LiveService : Service() {
         }
         ContextCompat.registerReceiver(this, reports, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, settings)
+        scope.launch {
+            ring.filterNotNull().collectLatest {
+                delay(150)
+                AlertBars.check(applicationContext, it)
+            }
+        }
         scope.launch {
             shown.filterNotNull().collectLatest { (battery, ring) ->
                 // Holding a volume key gives many steps in a row; one drawing after the last is enough.
@@ -127,14 +138,14 @@ class LiveService : Service() {
 
         @Volatile private var running = false
 
-        /** Runs it while one of the lines or the alerts are switched on and a widget is on the home screen, and else ends it. */
+        /** Runs it while one of the lines, the alerts or the look after Alert Bars are switched on and a widget is on the home screen, and else ends it. */
         fun sync(context: Context) {
             val app = context.applicationContext
             val service = Intent(app, LiveService::class.java)
             val widgets = AppWidgetManager.getInstance(app)
                 ?.getAppWidgetIds(ComponentName(app, UsageWidgetReceiver::class.java)) ?: IntArray(0)
             val s = Storage.get(app)
-            if (!(s.batteryBar || s.ringLine || s.endAlerts) || widgets.isEmpty()) {
+            if (!(s.batteryBar || s.ringLine || s.endAlerts || AlertBars.isOn(app)) || widgets.isEmpty()) {
                 app.stopService(service)
             } else if (!running) {
                 // From the background Android may refuse; the lines then follow each refresh until a later start.

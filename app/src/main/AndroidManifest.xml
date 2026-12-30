@@ -26,6 +26,8 @@
         <package android:name="com.anthropic.claude" />
         <!-- For their icons on the widget's rows. -->
         <package android:name="com.openai.chatgpt" />
+        <!-- Another app of the same owner, started when the ring volume is low. -->
+        <package android:name="com.eddigits.lowbattery" />
         <package android:name="tech.butterfly.app" />
         <!-- For its search, behind the widget's search button. -->
         <package android:name="com.teslacoilsw.launcher" />

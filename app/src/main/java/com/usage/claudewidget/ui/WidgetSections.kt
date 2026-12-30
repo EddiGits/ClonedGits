@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.usage.claudewidget.alert.AlertBars
 import com.usage.claudewidget.data.ChannelImages
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.lock.LockActivity
@@ -226,9 +227,19 @@ fun PhoneSection() {
         LiveService.sync(context)
         changed()
     }
-    if (ring) LimitSlider("Red when muted or under 10%, orange below", storage.ringLow) {
+    val bars = remember { AlertBars.isThere(context) }
+    var wakes by remember { mutableStateOf(storage.startsAlertBars) }
+    if (ring || bars && wakes) LimitSlider("Red when muted or under 10%, orange below", storage.ringLow) {
         storage.ringLow = it
         changed()
+    }
+    if (bars) {
+        SwitchRow("Start Alert Bars when the ring volume is low or muted", wakes) {
+            wakes = it
+            storage.startsAlertBars = it
+            LiveService.sync(context)
+        }
+        Quiet("Low is what is orange or red here. Alert Bars must have been opened once and allowed to display over other apps.")
     }
     Quiet("A tap on the battery opens its settings. A tap on the ring volume sets it to 80% and shows the volume bar.")
 }

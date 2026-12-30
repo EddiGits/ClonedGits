@@ -140,6 +140,11 @@ class Storage private constructor(
         get() = snapshot.getBoolean("end_alerts", true)
         set(v) = snapshot.edit().putBoolean("end_alerts", v).apply()
 
+    /** Wakes the owner's Alert Bars app when the ring volume is low or muted. */
+    var startsAlertBars: Boolean
+        get() = snapshot.getBoolean("alert_bars", true)
+        set(v) = snapshot.edit().putBoolean("alert_bars", v).apply()
+
     /** The end that each service's last alert was about. */
     var alertedEnds: Map<String, Long>
         get() = try {
