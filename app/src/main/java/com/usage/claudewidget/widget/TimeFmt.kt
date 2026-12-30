@@ -1,5 +1,7 @@
 package com.usage.claudewidget.widget
 
+import kotlin.math.roundToInt
+
 /**
  * A reset time for the widget. [soon] gives it its own color. [left] is the longer text of the time
  * mode, and [leftPct] the share of the period still to come, null when its length is unknown. The
@@ -10,11 +12,13 @@ data class ResetTime(
     val soon: Boolean = false,
     val left: String = text,
     val leftPct: Int? = null,
+    /** Days in the period, or hours in one that ends within a day or so. */
+    val parts: Int? = null,
 ) {
     val gonePct: Int? get() = leftPct?.let { 100 - it }
 }
 
-/** What each row of the widget shows. */
+/** What each row of the widget shows; [BOTH] does it with an icon, a time line and a usage ring. */
 enum class DisplayMode { USAGE, TIME, BOTH }
 
 object TimeFmt {
@@ -56,7 +60,15 @@ object TimeFmt {
             soon = left < if (shortLimit) HOUR_MS else 24 * HOUR_MS,
             left = resetsIn(resetEpochMs, now),
             leftPct = if (periodMs <= 0L) null else (left * 100 / periodMs).coerceIn(0, 100).toInt(),
+            parts = parts(periodMs),
         )
+    }
+
+    /** 7 for a week, 28 to 31 for a month, 5 for a 5-hour limit. */
+    fun parts(periodMs: Long): Int? = when {
+        periodMs <= 0L -> null
+        periodMs >= 36 * HOUR_MS -> (periodMs / (24f * HOUR_MS)).roundToInt()
+        else -> (periodMs / HOUR_MS.toFloat()).roundToInt()
     }
 
     /** The last [redPct] percent of a period: its bar is red then, and an alert says so if credit is left. */

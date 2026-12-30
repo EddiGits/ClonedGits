@@ -4,4 +4,5 @@
     <string name="app_name">Eddi Station</string>
     <string name="sign_in">Sign in</string>
     <string name="widget_description">Claude, ChatGPT, Manus and ElevenLabs usage on your home screen</string>
+    <string name="lock_description">Lets the lock on the widget lock this phone. It can do nothing else.</string>
 </resources>

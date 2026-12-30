@@ -13,7 +13,6 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import com.usage.claudewidget.R
 import com.usage.claudewidget.data.AuthState
-import com.usage.claudewidget.data.ChannelImages
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.data.UsageSnapshot
 import com.usage.claudewidget.services.Meter
@@ -56,7 +55,7 @@ class UsageWidget : GlanceAppWidget() {
     companion object {
         // Wider: room for "Updated" and "Resets in" (a phone's full width), then for full names.
         private val FULL_WIDTHS = listOf(180, 280, 340)
-        // Taller: room for the phone's lines and the channels under the list.
+        // Taller: room for the phone's lines under the list.
         private val FULL_HEIGHTS = listOf(110, 170)
 
         /** Key of Claude's own rows among the choices of what to show. */
@@ -135,7 +134,9 @@ private object StateReader {
             battery = if (s.batteryBar) Battery.read(context) else null,
             ring = if (s.ringLine) RingVolume.read(context) else null,
             updates = Updates.offers(context).map { it.name },
-            channels = chips(context, s),
+            dayMarks = s.dayMarks,
+            icons = if (s.displayMode != DisplayMode.BOTH) emptyMap()
+            else (shown.map { it.id } + CLAUDE).mapNotNull { id -> ServiceIcons.load(context, id)?.let { id to it } }.toMap(),
             opened = s.opened,
             services = services,
             anyService = shown.any { it.isConnected(s) } || !claude,
@@ -162,19 +163,6 @@ private object StateReader {
             },
             stale = (claude && s.isLoggedIn && TimeFmt.isStale(s.fetchedAt, now)) || services.any { it.oldAsOf != null },
         )
-    }
-
-    private fun chips(context: Context, s: Storage): List<ChannelChip> {
-        val icons = s.channelIcons
-        return s.channels.map {
-            val icon = icons[it.url]
-            ChannelChip(
-                name = it.name,
-                url = it.url,
-                emoji = icon.takeUnless(ChannelImages::isImage),
-                image = ChannelImages.load(context, icon),
-            )
-        }
     }
 
     /** "6:32 PM", or the date once it's another day. */

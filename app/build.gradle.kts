@@ -30,8 +30,8 @@ android {
         applicationId = "com.usage.claudewidget"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "1.15"
+        versionCode = 19
+        versionName = "1.16"
     }
 
     signingConfigs {
@@ -63,7 +63,12 @@ android {
 
     buildFeatures { compose = true }
 
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // Compose keeps its drawing queue for as long as the process lives, so what one class of tests
+        // leaves in it would stop the drawing of the next.
+        unitTests.all { it.forkEvery = 1 }
+    }
 }
 
 dependencies {

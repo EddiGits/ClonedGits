@@ -40,7 +40,6 @@ import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.data.ClaudeListFinder
 import com.usage.claudewidget.data.Storage
-import com.usage.claudewidget.widget.UsageWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,8 +55,8 @@ private val ICONS = listOf(
 )
 
 /**
- * Channels for the widget: looked up on claude.ai for the user to tick, or pasted by hand.
- * Nothing goes on the widget until a Save button is pressed, and the list stays on the phone.
+ * Channels for the pop-up behind the widget's channels button: looked up on claude.ai for the user to tick, or pasted by hand.
+ * Nothing goes in it until a Save button is pressed, and the list stays on the phone.
  */
 @Composable
 fun ChannelsSection(signedIn: Boolean, lookNow: Boolean) {
@@ -74,21 +73,20 @@ fun ChannelsSection(signedIn: Boolean, lookNow: Boolean) {
     var looking by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    /** [links] go on the widget. A pasted list also sets the order, as it is written in one. */
+    /** [links] go in the pop-up. A pasted list also sets the order, as it is written in one. */
     fun save(links: List<ChannelLink>, inThisOrder: Boolean) {
         storage.channelOrder = (if (inThisOrder) ChannelLinks.offer(links, offered) else offered).map { it.url }
-        // Names stay known for the channels that go off the widget.
+        // Names stay known for the channels that go off the list.
         storage.knownChannels = ChannelLinks.offer(links, saved, storage.knownChannels)
         storage.channels = links
         saved = links
         ticked = links.map { it.url }.toSet()
         offered = allChannels(storage)
         text = ChannelLinks.format(links)
-        message = if (links.isEmpty()) "Channel buttons removed" else "Saved ${links.size}"
-        scope.launch { UsageWidget.updateAll(context) }
+        message = if (links.isEmpty()) "Channels removed" else "Saved ${links.size}"
     }
 
-    /** Kept and shown on the widget at once; names, icons and ticks belong to the address, so they come along. */
+    /** Kept at once; names, icons and ticks belong to the address, so they come along. */
     fun move(url: String, to: Int) {
         val untouched = text == ChannelLinks.format(saved)
         offered = ChannelLinks.move(offered, url, to)
@@ -96,7 +94,6 @@ fun ChannelsSection(signedIn: Boolean, lookNow: Boolean) {
         saved = ChannelLinks.arrange(saved, storage.channelOrder)
         storage.channels = saved
         if (untouched) text = ChannelLinks.format(saved)
-        scope.launch { UsageWidget.updateAll(context) }
     }
 
     fun edit(link: ChannelLink, name: String, icon: String?) {
@@ -111,7 +108,6 @@ fun ChannelsSection(signedIn: Boolean, lookNow: Boolean) {
         offered = allChannels(storage)
         text = ChannelLinks.format(saved)
         editing = null
-        scope.launch { UsageWidget.updateAll(context) }
     }
 
     suspend fun look() {
@@ -153,7 +149,7 @@ fun ChannelsSection(signedIn: Boolean, lookNow: Boolean) {
             Button(onClick = {
                 val picked = offered.filter { it.url in ticked }
                 if (picked.size > ChannelLinks.MAX) {
-                    message = "The widget holds ${ChannelLinks.MAX} at most. Untick ${picked.size - ChannelLinks.MAX}."
+                    message = "The list holds ${ChannelLinks.MAX} at most. Untick ${picked.size - ChannelLinks.MAX}."
                 } else save(picked, inThisOrder = false)
             }) { Text("Save ticked") }
         }
@@ -184,7 +180,7 @@ fun ChannelsSection(signedIn: Boolean, lookNow: Boolean) {
     }) { Text("Save this list") }
 }
 
-/** Everything to tick: on the widget now, then named before, then found on claude.ai; or as the user ordered them. */
+/** Everything to tick: chosen now, then named before, then found on claude.ai; or as the user ordered them. */
 private fun allChannels(storage: Storage): List<ChannelLink> = ChannelLinks.arrange(
     ChannelLinks.offer(storage.channels, storage.knownChannels, storage.foundChannels), storage.channelOrder,
 )

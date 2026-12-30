@@ -41,17 +41,6 @@ class ChannelLinksTest {
         assertEquals(listOf(ChannelLink("Fix it", "https://claude.ai/code/session_Aa1")), links)
     }
 
-    @Test fun namesFitTheirButton() {
-        // Five channels on a phone, then twelve on a narrow widget.
-        val phone = ChannelLinks.cellWidth(268f, 5)
-        assertEquals("Home", ChannelLinks.fit("Home", phone))
-        assertEquals("Proj…", ChannelLinks.fit("Projects", phone))
-        assertEquals("P", ChannelLinks.fit("Projects", ChannelLinks.cellWidth(148f, 12)))
-        assertEquals("Projects", ChannelLinks.fit("Projects", ChannelLinks.cellWidth(268f, 2)))
-        assertEquals("🏠", ChannelLinks.fit("🏠", 12f))
-        assertEquals("H", ChannelLinks.fit("H", 12f))
-    }
-
     @Test fun lettersKeepEmojiWhole() {
         assertEquals(listOf("🏠"), ChannelLinks.letters("🏠"))
         assertEquals(listOf("a", "❤️"), ChannelLinks.letters("a❤️"))
@@ -88,10 +77,10 @@ class ChannelLinksTest {
         assertEquals(listOf(ChannelLink("Short", a), ChannelLink("other", b)), ChannelLinks.offer(saved, found))
     }
 
-    @Test fun foundListIsNotCutToTheWidgetsLimit() {
-        val many = List(30) { ChannelLink("c$it", "https://claude.ai/messages/chan_x$it") }
+    @Test fun foundListIsNotCutToTheLimit() {
+        val many = List(60) { ChannelLink("c$it", "https://claude.ai/messages/chan_x$it") }
         assertEquals(many, ChannelLinks.parse(ChannelLinks.format(many), Int.MAX_VALUE).links)
-        assertEquals(12, ChannelLinks.parse(ChannelLinks.format(many)).links.size)
+        assertEquals(ChannelLinks.MAX, ChannelLinks.parse(ChannelLinks.format(many)).links.size)
     }
 
     private val c = "https://claude.ai/messages/chan_Example3"

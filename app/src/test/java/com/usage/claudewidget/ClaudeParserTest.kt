@@ -73,6 +73,12 @@ class ClaudeParserTest {
         )
     }
 
+    @Test fun aPeriodHasItsDaysOrHours() {
+        val h = 3_600_000L
+        assertEquals(listOf(5, 24, 7, 28, 30, 31, null), listOf(5 * h, 24 * h, 168 * h, 28 * 24 * h, 30 * 24 * h, 31 * 24 * h - h, 0L).map(TimeFmt::parts))
+        assertEquals(7, TimeFmt.resetTime(3 * 24 * h, 0L, periodMs = 168 * h)!!.parts)
+    }
+
     @Test fun resetTimeIsSoonInItsLastDay() {
         val h = 3_600_000L
         assertEquals(ResetTime("1d", soon = false, left = "1d 0h"), TimeFmt.resetTime(24 * h, 0L))

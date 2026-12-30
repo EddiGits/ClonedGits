@@ -6,6 +6,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.usage.claudewidget.services.ServiceSnapshot
 import com.usage.claudewidget.widget.Battery
+import com.usage.claudewidget.widget.DayMarks
 import com.usage.claudewidget.widget.DisplayMode
 import com.usage.claudewidget.widget.RingVolume
 import com.usage.claudewidget.widget.TimeFmt
@@ -181,6 +182,17 @@ class Storage private constructor(
     var displayMode: DisplayMode
         get() = DisplayMode.entries.getOrElse(snapshot.getInt("mode", 0)) { DisplayMode.USAGE }
         set(v) = snapshot.edit().putInt("mode", v.ordinal).apply()
+
+    /** How the time line shows its days. */
+    var dayMarks: DayMarks
+        get() = DayMarks.entries.getOrElse(snapshot.getInt("day_marks", 0)) { DayMarks.STROKES }
+        set(v) = snapshot.edit().putInt("day_marks", v.ordinal).apply()
+
+    /** The user's own picture for a service's rows, kept by [ChannelImages]; null for its app's icon. */
+    fun rowIcon(id: String): String? = snapshot.getString("icon_$id", null)
+
+    fun setRowIcon(id: String, value: String?) =
+        snapshot.edit().putString("icon_$id", value).apply()
 
     /** The user's Claude Code sessions in their groups. Encrypted, since the addresses are private. */
     var sessions: SessionBook

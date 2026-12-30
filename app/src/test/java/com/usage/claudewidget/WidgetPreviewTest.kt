@@ -40,8 +40,10 @@ import com.usage.claudewidget.alert.EndsSoon
 import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.services.Services
+import com.usage.claudewidget.lock.LockQuestion
 import com.usage.claudewidget.ui.AppRows
 import com.usage.claudewidget.ui.BlackTheme
+import com.usage.claudewidget.ui.ChannelList
 import com.usage.claudewidget.ui.ChannelRows
 import com.usage.claudewidget.ui.Header
 import com.usage.claudewidget.ui.SectionGroup
@@ -52,15 +54,17 @@ import com.usage.claudewidget.ui.UpdateRows
 import com.usage.claudewidget.update.MyApp
 import com.usage.claudewidget.update.Offer
 import com.usage.claudewidget.widget.Battery
-import com.usage.claudewidget.widget.ChannelChip
+import com.usage.claudewidget.widget.DayMarks
 import com.usage.claudewidget.widget.DisplayMode
 import com.usage.claudewidget.widget.ExtraMeter
 import com.usage.claudewidget.widget.ResetTime
 import com.usage.claudewidget.widget.RingVolume
+import com.usage.claudewidget.widget.RowArt
 import com.usage.claudewidget.widget.ServiceMeter
 import com.usage.claudewidget.widget.ServiceRows
 import com.usage.claudewidget.widget.UsageWidgetContent
 import com.usage.claudewidget.widget.openedRow
+import com.usage.claudewidget.widget.shortMark
 import com.usage.claudewidget.widget.WidgetState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -124,12 +128,7 @@ class WidgetPreviewTest {
         anyService = false,
     )
 
-    private val channels = full.copy(
-        fiveHourPct = null,
-        channels = listOf("Home", "Projects", "Research", "Website", "Budget").map {
-            ChannelChip(it, "https://claude.ai/messages/example")
-        },
-    )
+    private val weekly = full.copy(fiveHourPct = null)
 
     private val mixed = full.copy(needsLogin = true, hasData = false, extras = emptyList())
 
@@ -139,7 +138,7 @@ class WidgetPreviewTest {
         "ChatGPT weekly", "Resets in 5d · ", "93%", "Manus monthly", "ElevenLabs monthly", "16%",
     )
     @Test fun drawWithoutBar() =
-        draw("no-bar", channels.copy(bottomBar = false), 300, 420, "Claude weekly", "ElevenLabs monthly", "Home", "6:06 PM", "Search")
+        draw("no-bar", weekly.copy(bottomBar = false), 300, 420, "Claude weekly", "ElevenLabs monthly", "6:06 PM", "Search in Nova")
     @Test fun drawOldFigures() = draw(
         "old-figures",
         full.copy(claudeOldAsOf = "2:10 PM", services = full.services.map { it.copy(oldAsOf = "1:55 PM") }),
@@ -149,23 +148,6 @@ class WidgetPreviewTest {
         "reset-soon", full.copy(fiveHourPct = null, opened = "claude", sevenDayResets = ResetTime("9h", soon = true)),
         300, 420, "Resets in 9h · ", "Resets in 4d · ",
     )
-    @Test fun drawIcons() {
-        val picture = Bitmap.createBitmap(84, 84, Bitmap.Config.ARGB_8888)
-        Canvas(picture).drawCircle(42f, 42f, 42f, Paint().apply { color = 0xFF2F7DE1.toInt() })
-        val mixedIcons = channels.copy(
-            channels = listOf(
-                ChannelChip("Home", "https://claude.ai/messages/example", image = picture),
-                ChannelChip("Projects", "https://claude.ai/messages/example", emoji = "\uD83D\uDE80"),
-                ChannelChip("R", "https://claude.ai/messages/example"),
-                ChannelChip("Work", "https://claude.ai/messages/example"),
-            ),
-        )
-        draw("icons", mixedIcons, 300, 480, "Claude weekly", "\uD83D\uDE80", "R", "Work")
-    }
-    @Test fun drawTwelveChannels() {
-        val twelve = channels.copy(channels = List(12) { ChannelChip("${'A' + it}", "https://claude.ai/messages/example") })
-        draw("twelve-channels", twelve, 300, 480, "A", "J", "K", "L")
-    }
     @Test fun drawWithCredits() {
         val credits = rows("claude_api", null, ServiceMeter("Claude API monthly", "$152 left", 24, null))
         val more = rows("openai_api", null, ServiceMeter("ChatGPT API monthly", "13%", 13, ResetTime("20d")))
@@ -181,7 +163,7 @@ class WidgetPreviewTest {
             "ChatGPT API monthly", "No credit yet",
         )
     }
-    private val withDetails = channels.copy(
+    private val withDetails = weekly.copy(
         services = full.services.map {
             if (it.id != "elevenlabs") it else it.copy(
                 details = listOf(
@@ -193,12 +175,12 @@ class WidgetPreviewTest {
         },
     )
     @Test fun drawOpenClaude() = draw(
-        "open-claude", withDetails.copy(opened = "claude"), 300, 480, "All models", "Fable", "Home", "6:06 PM", "Search",
+        "open-claude", withDetails.copy(opened = "claude"), 300, 480, "All models", "Fable", "6:06 PM",
         hidden = listOf("Claude weekly", "ChatGPT weekly", "Manus monthly", "ElevenLabs monthly", "All 6M credits"),
     )
     @Test fun drawOpenElevenLabs() = draw(
         "open-elevenlabs", withDetails.copy(opened = "elevenlabs"), 300, 480,
-        "ElevenLabs monthly", "16%", "All 6M credits", "7%", "Left this month", "1.6M of 2M", "Left in all", "5.6M of 6M", "Home",
+        "ElevenLabs monthly", "16%", "All 6M credits", "7%", "Left this month", "1.6M of 2M", "Left in all", "5.6M of 6M",
         hidden = listOf("Claude weekly", "ChatGPT weekly", "Manus monthly"),
     )
     @Test fun drawAllClosed() = draw(
@@ -218,11 +200,11 @@ class WidgetPreviewTest {
         assertNull(openedRow(withDetails.copy(opened = "manus")))
     }
     @Test fun drawUpdateButton() =
-        draw("update", channels.copy(updates = listOf("Eddi Station")), 300, 480, "Update Eddi Station", "6:06 PM", "Search")
+        draw("update", weekly.copy(updates = listOf("Eddi Station")), 300, 480, "Update Eddi Station", "6:06 PM")
     @Test fun drawUpdatesOfTwoApps() =
-        draw("update-two-apps", channels.copy(updates = listOf("Recipes", "Notes")), 300, 480, "Update Recipes and Notes")
+        draw("update-two-apps", weekly.copy(updates = listOf("Recipes", "Notes")), 300, 480, "Update Recipes and Notes")
     @Test fun drawUpdatesOfManyApps() = draw(
-        "update-many-apps", channels.copy(updates = listOf("Recipes", "Notes", "Weather Station", "Eddi Station")), 300, 480,
+        "update-many-apps", weekly.copy(updates = listOf("Recipes", "Notes", "Weather Station", "Eddi Station")), 300, 480,
         "Update 4 apps",
     )
     /** The pop-up behind that button, halfway through. */
@@ -246,33 +228,94 @@ class WidgetPreviewTest {
         File("build/preview").apply { mkdirs() }.resolve("update-pop-up.png").outputStream()
             .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
-    private val phone = channels.copy(battery = Battery(82, charging = false), ring = RingVolume(60, RingVolume.Mode.RINGS))
+    private val phone = weekly.copy(battery = Battery(82, charging = false), ring = RingVolume(60, RingVolume.Mode.RINGS))
     @Test fun drawChargingAndLowVolume() = draw(
-        "charging", channels.copy(battery = Battery(8, charging = true), ring = RingVolume(13, RingVolume.Mode.RINGS)), 300, 480,
+        "charging", weekly.copy(battery = Battery(8, charging = true), ring = RingVolume(13, RingVolume.Mode.RINGS)), 300, 480,
         "Charging", "8%", "13%",
     )
     @Test fun drawBatteryNarrow() = draw("battery-narrow", phone, 180, 480, "82%", "60%")
     @Test @Config(sdk = [34], qualifiers = "+night") fun drawBatteryNight() = draw("battery-night", phone, 340, 480, "82%", "60%")
     @Test fun drawBattery() =
-        draw("battery", phone, 300, 480, "82%", "Battery", "Open battery settings", "60%", "Ringer", "Tap for 80%", "ElevenLabs monthly", "Home", "Search in Nova")
+        draw("battery", phone, 300, 480, "82%", "Battery", "Open battery settings", "60%", "Ringer", "Tap for 80%", "ElevenLabs monthly", "Search in Nova")
     @Test fun drawBatteryLowAndSilent() =
-        draw("battery-low", channels.copy(battery = Battery(8, charging = false), ring = RingVolume(0, RingVolume.Mode.SILENT), updates = listOf("Recipes", "Notes")), 300, 480, "8%", "Silent", "Update Recipes and Notes")
+        draw("battery-low", weekly.copy(battery = Battery(8, charging = false), ring = RingVolume(0, RingVolume.Mode.SILENT), updates = listOf("Recipes", "Notes")), 300, 480, "8%", "Silent", "Update Recipes and Notes")
     @Test fun drawTimeMode() = draw(
         "mode-time", full.copy(fiveHourPct = null, mode = DisplayMode.TIME, claudeName = "Mine"), 300, 480,
         "Mine weekly", "Resets in 4d · ", "58%", "Resets in 12d · ", "16%",
     )
-    @Test fun drawBothModes() = draw(
-        "mode-both", full.copy(fiveHourPct = null, mode = DisplayMode.BOTH), 300, 480,
-        "Claude weekly", "58%", "Resets in 4d · ",
+    /** A row as the third look has it: icon, days on a line, what is left, ring. */
+    private fun icons(state: WidgetState) = state.copy(
+        mode = DisplayMode.BOTH,
+        sevenDayResets = ResetTime("4d", left = "4d 6h", leftPct = 61, parts = 7),
+        services = state.services.map { service ->
+            service.copy(meters = service.meters.map { m ->
+                m.copy(resets = m.resets?.copy(parts = if ("monthly" in m.label) 30 else if ("weekly" in m.label) 7 else 5))
+            })
+        } + rows("claude_api", null, ServiceMeter("Claude API monthly", "31%", 31, ResetTime("9h", soon = true, leftPct = 2, parts = 31))) +
+            rows("openai_api", null, ServiceMeter("ChatGPT API monthly", "0%", 0, ResetTime("17d", leftPct = 56, parts = 31))),
     )
+    private val iconRows = icons(withDetails).copy(battery = Battery(82, charging = false), ring = RingVolume(60, RingVolume.Mode.RINGS))
+    private val noWords = listOf("Claude weekly", "Resets in 4d · ", "58%")
+    @Test fun drawIconRows() = draw(
+        "icon-rows", iconRows, 360, 480,
+        "Show only Claude weekly, with details", "ChatGPT weekly", "Manus monthly", "Claude API monthly", "ChatGPT API monthly",
+        "4d", "12d", "9h", "17d", "58% used", "93% used", "0% used", "39% of the time gone", "Search",
+        "Claude Duet channels", "Claude Code sessions", "Lock the phone", hidden = noWords,
+    )
+    @Test @Config(sdk = [34], qualifiers = "+night") fun drawIconRowsNight() = draw("icon-rows-night", iconRows, 360, 480, "58% used", "4d")
+    @Test fun drawIconRowsWithDots() = draw("icon-rows-dots", iconRows.copy(dayMarks = DayMarks.DOTS), 360, 480, "58% used")
+    @Test fun drawIconRowsPlain() = draw("icon-rows-plain", iconRows.copy(dayMarks = DayMarks.OFF), 360, 480, "58% used")
+    @Test fun drawIconRowsNarrow() = draw("icon-rows-narrow", iconRows.copy(battery = null, ring = null), 180, 480, "58% used", "4d", "ChatGPT weekly")
+    @Test fun drawIconRowsShortLimits() = draw(
+        "icon-rows-5-hour", icons(full), 300, 480, "Claude 5-hour", "31% used", "3h", "ChatGPT 5-hour", "2h",
+    )
+    @Test fun drawIconRowsOldAndUnread() = draw(
+        "icon-rows-old",
+        icons(full).copy(claudeOldAsOf = "2:10 PM", services = notConnected.services + rows("openai_api", null, ServiceMeter("ChatGPT API monthly", "No credit yet", null, null))),
+        300, 480, "as of 2:10 PM", "Tap to connect", "No credit yet", "ChatGPT", "Manus",
+    )
+    /** The details have names, as they share one icon. */
+    @Test fun drawIconRowsOpen() {
+        draw("icon-rows-open-claude", iconRows.copy(opened = "claude"), 360, 480, "All models", "Fable", "Show all services", "75% used", hidden = listOf("Manus monthly"))
+        draw(
+            "icon-rows-open-elevenlabs", iconRows.copy(opened = "elevenlabs"), 360, 480,
+            "Show all services", "All 6M credits", "7% used", "Left in all", "5.6M of 6M", hidden = listOf("ElevenLabs monthly", "Manus monthly"),
+        )
+    }
+    @Test fun daysAreLeftOutWhereTheyWouldBlur() {
+        assertEquals(6, RowArt.days(7, 180f).size)
+        assertEquals(29, RowArt.days(30, 180f).size)
+        assertEquals(1 / 7f, RowArt.days(7, 180f)[0])
+        assertEquals(emptyList<Float>(), RowArt.days(30, 60f))
+        assertEquals(emptyList<Float>(), RowArt.days(null, 180f))
+        assertEquals(listOf("5h", "1d", null), listOf("ChatGPT 5-hour", "ChatGPT daily", "ChatGPT weekly").map(::shortMark))
+    }
     @Test fun drawNearTheEnd() = draw(
         "near-the-end",
-        channels.copy(
-            mode = DisplayMode.BOTH, sevenDayResets = ResetTime("9h", soon = true, left = "9h 5m", leftPct = 5),
+        weekly.copy(
+            mode = DisplayMode.TIME, sevenDayResets = ResetTime("9h", soon = true, left = "9h 5m", leftPct = 5),
             battery = Battery(67, charging = false), ring = RingVolume(80, RingVolume.Mode.RINGS),
         ),
         314, 480, "Claude weekly", "58%", "67%", "80%",
     )
+    /** The channels pop-up, and what the lock asks for the first time. */
+    @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xxhdpi") fun drawChannelsAndLock() {
+        val channels = listOf("Home", "Garden", "Recipes", "Budget").map { ChannelLink(it, "https://claude.ai/messages/$it") }
+        popUp("channels-pop-up") { ChannelList(channels, mapOf(channels[1].url to "\uD83C\uDF31"), onOpen = {}, onEdit = {}, close = {}) }
+        popUp("lock-pop-up") { LockQuestion(onAllow = {}, close = {}) }
+    }
+
+    private fun popUp(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity.setContent { BlackTheme { Surface(Modifier.fillMaxSize()) { content() } } }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        val view = activity.findViewById<View>(android.R.id.content)
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File("build/preview").apply { mkdirs() }.resolve("$name.png").outputStream()
+            .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     /** The pop-up that says that credit ends soon. */
     @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xxhdpi") fun drawEndAlert() {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
@@ -288,22 +331,17 @@ class WidgetPreviewTest {
         File("build/preview").apply { mkdirs() }.resolve("ends-soon-pop-up.png").outputStream()
             .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
-    @Test @Config(sdk = [34], qualifiers = "+night") fun drawBothModesNight() =
-        draw("mode-both-night", full.copy(fiveHourPct = null, mode = DisplayMode.BOTH), 300, 480, "ElevenLabs monthly")
     @Test fun drawPhoneWidth() =
         draw("phone-width", full, 300, 480, "Claude weekly", "Resets in 4d · ", "58%", "Resets in 12d · ", "16%")
-    @Test fun drawChannels() =
-        draw("channels", channels, 370, 480, "Claude weekly", "ElevenLabs monthly", "Home", "Budget")
-    @Test fun drawChannelsSmall() = draw("channels-small", channels, 370, 220, "Claude weekly", "Home")
-    @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude", "58%", "ElevenLabs monthly", "6:06 PM", REFRESH)
-    @Test fun drawNarrowest() = draw("narrowest", channels, 180, 360, "Claude", "6:06 PM", REFRESH, "Search in Nova", "Open Eddi Station")
+    @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude", "58%", "ElevenLabs monthly", REFRESH)
+    @Test fun drawNarrowest() = draw("narrowest", weekly, 180, 360, "Claude", REFRESH, "Search in Nova", "Claude Duet channels", "Claude Code sessions", "Lock the phone", "Open Eddi Station", hidden = listOf("6:06 PM"))
     @Test fun drawShort() = draw("short", full, 370, 200, "Claude 5-hour", "31%")
     @Test fun drawNotConnected() =
         draw("not-connected", notConnected, 370, 380, "Claude weekly", "Manus", "Tap to connect")
     @Test fun drawWithoutClaude() = draw("without-claude", mixed, 370, 340, "Claude", "Tap to sign in", "ChatGPT weekly")
     @Test fun drawTiny() = draw("tiny", full, 80, 80, "Week", "58%")
     @Test @Config(sdk = [34], qualifiers = "+night") fun drawNight() =
-        draw("channels-night", channels, 370, 480, "ElevenLabs monthly")
+        draw("night", weekly, 370, 480, "ElevenLabs monthly")
 
     private fun draw(name: String, state: WidgetState, w: Int, h: Int, vararg expected: String, hidden: List<String> = emptyList()) = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -393,7 +431,7 @@ class WidgetPreviewTest {
             .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertEquals(listOf("Home", "Projects", "Research", "Budget"), links.map { it.name })
         touch(MotionEvent.ACTION_UP, 124f)
-        assertEquals(listOf("Projects", "Research", "Home", "Budget"), links.map { it.name })
+        assertEquals(listOf("Projects", "Research", "Budget"), links.map { it.name })
     }
 
     /** The settings, all closed, and then with the list of apps opened by a tap. */
@@ -412,7 +450,7 @@ class WidgetPreviewTest {
             SectionGroup(
                 "On the widget",
                 listOf(
-                    SectionInfo("channels", "Claude Duet channels", "4 on the widget", R.drawable.ic_chat, orange),
+                    SectionInfo("channels", "Claude Duet channels", "4 in the list", R.drawable.ic_chat, orange),
                     SectionInfo("rows", "Rows and names", "6 rows shown", R.drawable.ic_rows, Color.LightGray),
                     SectionInfo("phone", "Battery and ring volume", "Both on", R.drawable.ic_battery, green),
                 ),

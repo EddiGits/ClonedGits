@@ -1,6 +1,8 @@
 package com.usage.claudewidget.ui
 
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,12 +27,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.usage.claudewidget.data.ChannelImages
 import com.usage.claudewidget.data.Storage
+import com.usage.claudewidget.lock.LockActivity
+import com.usage.claudewidget.lock.PhoneLock
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.widget.LiveService
+import com.usage.claudewidget.widget.DayMarks
 import com.usage.claudewidget.widget.DisplayMode
 import com.usage.claudewidget.widget.UsageWidget
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** Redraws the widget after a change of what it shows. */
@@ -64,7 +72,7 @@ fun RowsSection(version: Int) {
         ) {
             Checkbox(checked = on, onCheckedChange = { set(it) })
             Text(title, modifier = Modifier.weight(1f))
-            TextButton(onClick = { renaming = if (renaming == id) null else id }) { Text("Rename") }
+            TextButton(onClick = { renaming = if (renaming == id) null else id }) { Text("Edit") }
         }
         if (renaming == id) {
             val own = Services.byId(id)?.rowName ?: "Claude"
@@ -84,6 +92,7 @@ fun RowsSection(version: Int) {
                     changed()
                 }) { Text("Save") }
             }
+            RowIcon(id, changed)
         }
     }
 
@@ -106,7 +115,43 @@ fun RowsSection(version: Int) {
     }
 }
 
-/** What the bar under each row stands for. */
+/** The picture on a service's rows: the user's own, or the icon of its app. */
+@Composable
+private fun RowIcon(id: String, changed: () -> Unit) {
+    val context = LocalContext.current
+    val storage = remember { Storage.get(context) }
+    val scope = LocalWork.current
+    var own by remember { mutableStateOf(storage.rowIcon(id)) }
+    fun set(icon: String?) {
+        ChannelImages.delete(context, own)
+        own = icon
+        storage.setRowIcon(id, icon)
+        changed()
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch { withContext(Dispatchers.IO) { ChannelImages.add(context, uri) }?.let(::set) }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(onClick = { runCatching { picker.launch("image/*") } }) { Text("My own icon") }
+        if (own != null) TextButton(onClick = { set(null) }) { Text("The app's icon") }
+    }
+}
+
+/** The widget's lock, which needs Android's okay once. [visits] goes up when the user comes back from it. */
+@Composable
+fun LockSection(visits: Int) {
+    val context = LocalContext.current
+    var on by remember(visits) { mutableStateOf(PhoneLock.isAllowed(context)) }
+    SwitchRow("Lock the phone with the widget's lock", on) {
+        if (it) context.startActivity(Intent(context, LockActivity::class.java)) else {
+            PhoneLock.switchOff(context)
+            on = false
+        }
+    }
+    Quiet("After a lock from the widget, Android asks for your PIN, pattern or password. Switch this off before you uninstall the app.")
+}
+
+/** What each row shows, and how the days show. */
 @Composable
 fun BarsSection() {
     val context = LocalContext.current
@@ -114,9 +159,9 @@ fun BarsSection() {
     val changed = redraw()
     var mode by remember { mutableStateOf(storage.displayMode) }
     listOf(
-        DisplayMode.USAGE to "Usage",
-        DisplayMode.TIME to "Time gone until the reset",
-        DisplayMode.BOTH to "Both, one bar under the other",
+        DisplayMode.BOTH to "Icons, a time line and a usage ring",
+        DisplayMode.USAGE to "Names and a usage bar",
+        DisplayMode.TIME to "Names and a time bar",
     ).forEach { (value, title) ->
         fun choose() {
             mode = value
@@ -132,7 +177,26 @@ fun BarsSection() {
         }
     }
 
-    LimitSlider("Time bars turn red in the last", storage.timeRed, max = 50) {
+    if (mode == DisplayMode.BOTH) {
+        var marks by remember { mutableStateOf(storage.dayMarks) }
+        PartTitle("Days on the time line")
+        listOf(DayMarks.STROKES to "Strokes", DayMarks.DOTS to "Dots", DayMarks.OFF to "Off").forEach { (value, title) ->
+            fun choose() {
+                marks = value
+                storage.dayMarks = value
+                changed()
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { choose() },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = marks == value, onClick = { choose() })
+                Text(title)
+            }
+        }
+    }
+
+    LimitSlider("Time turns red in the last", storage.timeRed, max = 50) {
         storage.timeRed = it
         changed()
     }

@@ -9,6 +9,13 @@ private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.16" to listOf(
+        "Rows without words: the service's icon, one line for the time, the days left and a ring with the percent used",
+        "A stroke for each day on the line; pick strokes, dots or nothing under Look of the rows",
+        "Tap the Claude or ElevenLabs icon for its details; Edit under Rows and names takes your own icon",
+        "Your channels are behind their own button beside the sessions menu, by name and in your order",
+        "A lock beside the settings locks the phone; Android wants your okay once",
+    ),
     "1.15" to listOf(
         "New Claude Code pop-up: hold a session or a group and drag it to any place",
         "Hold one and keep still for its options: move, pin, hide, archive, rename, color and more",

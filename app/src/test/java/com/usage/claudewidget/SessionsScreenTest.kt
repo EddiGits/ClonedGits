@@ -20,6 +20,7 @@ import com.usage.claudewidget.ui.BlackTheme
 import com.usage.claudewidget.ui.SessionsScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,12 +52,13 @@ class SessionsScreenTest {
     )
     private var book by mutableStateOf(start)
     private var opened: String? = null
+    private val screen = Robolectric.buildActivity(ComponentActivity::class.java)
     private lateinit var activity: ComponentActivity
     private lateinit var view: View
     private var downAt = 0L
 
     @Before fun show() {
-        activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity = screen.setup().get()
         activity.setContent {
             BlackTheme {
                 Surface(Modifier.fillMaxSize()) {
@@ -72,7 +74,22 @@ class SessionsScreenTest {
         view = activity.findViewById(android.R.id.content)
     }
 
-    private fun settle(ms: Long) = ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)
+    /**
+     * Lets time pass on the phone's clock and on the real one together: a finger that is held is
+     * timed by the real one, which the test's looper doesn't move.
+     */
+    private fun settle(ms: Long) {
+        val until = System.nanoTime() + ms * 1_000_000
+        do {
+            Thread.sleep(10)
+            ShadowLooper.idleMainLooper(10, TimeUnit.MILLISECONDS)
+        } while (System.nanoTime() < until)
+    }
+
+    @After fun close() {
+        screen.pause().stop().destroy()
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+    }
 
     private fun touch(action: Int, y: Int, then: Long = 50) {
         if (action == MotionEvent.ACTION_DOWN) downAt = SystemClock.uptimeMillis()

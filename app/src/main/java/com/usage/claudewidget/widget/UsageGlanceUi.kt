@@ -20,6 +20,7 @@ import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -37,9 +38,9 @@ import androidx.glance.unit.ColorProvider
 import androidx.glance.LocalContext
 import android.content.Intent
 import android.graphics.Bitmap
-import android.net.Uri
 import com.usage.claudewidget.R
-import com.usage.claudewidget.data.ChannelLinks
+import com.usage.claudewidget.lock.LockAction
+import com.usage.claudewidget.ui.ChannelsActivity
 import com.usage.claudewidget.ui.MainActivity
 import com.usage.claudewidget.ui.SearchActivity
 import com.usage.claudewidget.ui.SessionsActivity
@@ -60,7 +61,6 @@ data class WidgetState(
     val services: List<ServiceRows> = emptyList(),
     /** There's more to show than Claude: another service is connected, or Claude is switched off. */
     val anyService: Boolean = false,
-    val channels: List<ChannelChip> = emptyList(),
     /** The service whose details are open, so that only its rows show; see [openedRow]. */
     val opened: String? = null,
     val showClaude: Boolean = true,
@@ -82,16 +82,12 @@ data class WidgetState(
     val ringLow: Int = RingVolume.DEFAULT_LOW,
     /** The last percent of a period in which its time bar is red. */
     val timeRed: Int = TimeFmt.DEFAULT_RED,
+    /** How the days show on the time line of [DisplayMode.BOTH]. */
+    val dayMarks: DayMarks = DayMarks.STROKES,
+    /** Icon of each service by its id; one without an icon shows a letter. */
+    val icons: Map<String, Bitmap> = emptyMap(),
     /** The names of the apps that have a newer version ready to install. */
     val updates: List<String> = emptyList(),
-)
-
-/** One channel button. An [image] or [emoji] takes the place of the name. */
-data class ChannelChip(
-    val name: String,
-    val url: String,
-    val emoji: String? = null,
-    val image: Bitmap? = null,
 )
 
 /** One other service (ChatGPT, Manus, ...): its rows, or a [message] in their place. */
@@ -126,10 +122,11 @@ private val EDGE = 16.dp
 private val COMPACT_MAX_WIDTH = 130.dp
 private val WIDE_MIN_WIDTH = 280.dp
 private val FULL_TEXT_MIN_WIDTH = 340.dp
-private val CHANNEL_HEIGHT = ChannelLinks.PLUS_DP.dp
 private val STRIP_HEIGHT = 30.dp
 private val TWO_TILES_MIN_WIDTH = 240.dp
-private const val GLANCE_CHILDREN = 10
+private val ICON_CELL = 38.dp
+private val DAYS_WIDTH = 34.dp
+private val ROW_GAP = 8.dp
 
 /**
  * Shortcut chips at the bottom of the Full layout.
@@ -195,7 +192,7 @@ fun UsageWidgetContent(state: WidgetState, scrolls: Boolean = true) {
 
 @Composable
 private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) {
-    // On a short widget the channels go to the end of the list, so the figures keep their room.
+    // On a short widget the phone's own lines go to the end of the list, so the figures keep their room.
     val pinned = height >= 170.dp
     val inner = width - EDGE * 2
     val phone = s.battery != null || s.ring != null
@@ -204,7 +201,6 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
         val rows = buildList {
             addAll(usageRows(s, width, openApp))
             if (phone && !pinned) add { PhoneLines(s, inner) }
-            if (s.channels.isNotEmpty() && !pinned) add { ChannelRow(s.channels, inner) }
         }
         if (scrolls) {
             // A list, so a small widget scrolls instead of cutting services off.
@@ -217,18 +213,13 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
             }
         }
         if (phone && pinned) PhoneLines(s, inner)
-        if (s.channels.isNotEmpty() && pinned) {
-            Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp)) { ChannelRow(s.channels, inner) }
-        }
         if (s.bottomBar) {
             Spacer(GlanceModifier.height(8.dp))
             BottomBar()
         }
         if (s.updates.isNotEmpty()) UpdateButton(updateText(s.updates, inner.value - 24f))
-        // The round channel icons need more room above the line than the rows between them do.
-        val iconsAbove = s.channels.isNotEmpty() && pinned && !s.bottomBar && s.updates.isEmpty()
-        Spacer(GlanceModifier.height(if (iconsAbove) 10.dp else 6.dp))
-        Strip(s.updated, openApp, roomy = width >= WIDE_MIN_WIDTH)
+        Spacer(GlanceModifier.height(6.dp))
+        Strip(s.updated, openApp, width)
     }
 }
 
@@ -241,11 +232,15 @@ private class UsageRow(
     val barPct: Int? = null,
     val resets: ResetTime? = null,
     val oldAsOf: String? = null,
-    val color: ColorProvider = accent,
+    val colorRes: Int = R.color.accent,
     /** Adds the arrow that opens or closes the row's details; null when it has none. */
     val opened: Boolean? = null,
-    /** What the arrow opens, for [ToggleRowAction]. */
+    /** Whose row it is: for its icon, and what the arrow opens, for [ToggleRowAction]. */
     val id: String = "",
+    /** One of several rows that share an icon, so that only its name tells it apart. */
+    val named: Boolean = false,
+    /** A limit of a day at most, beside the service's longer one. */
+    val short: String? = null,
 )
 
 /**
@@ -263,7 +258,7 @@ private fun usageRows(s: WidgetState, width: Dp, openApp: Action): List<@Composa
     val claude = if (opened == null || opened == UsageWidget.CLAUDE) claudeRows(s, width, openApp, opened != null) else emptyList()
     val rows = claude + s.services.filter { opened == null || it.id == opened }.flatMap { service ->
         if (service.message != null) {
-            listOf(UsageRow(service.title, openApp, message = service.message))
+            listOf(UsageRow(service.title, openApp, message = service.message, colorRes = service.barColorRes, id = service.id))
         } else {
             val open = actionRunCallback<OpenServiceAction>(
                 actionParametersOf(OpenServiceAction.URL to service.url)
@@ -274,9 +269,11 @@ private fun usageRows(s: WidgetState, width: Dp, openApp: Action): List<@Composa
                     m.label, open, value = m.value, barPct = m.barPct, resets = m.resets,
                     // A plain line, like "Left in all", goes without the time its service has above it.
                     oldAsOf = service.oldAsOf.takeIf { m.barPct != null || i < service.meters.size },
-                    color = ColorProvider(service.barColorRes),
+                    colorRes = service.barColorRes,
                     opened = (opened != null).takeIf { i == 0 && service.details.isNotEmpty() },
                     id = service.id,
+                    named = opened != null && i > 0,
+                    short = shortMark(m.label),
                 )
             }
         }
@@ -286,8 +283,10 @@ private fun usageRows(s: WidgetState, width: Dp, openApp: Action): List<@Composa
     val long = rows.all { it.message != null || textWidth(it, "Resets in ") <= room }
     return rows.map { row ->
         @Composable {
-            ListRow(row.onTap) {
-                if (row.message != null) MessageRow(row.name, row.message) else MeterRow(row, s.mode, room, long, s.timeRed)
+            when {
+                s.mode == DisplayMode.BOTH && row.id.isNotEmpty() -> ListRow(row.onTap, gap = ROW_GAP) { IconRow(row, s, room) }
+                row.message != null -> ListRow(row.onTap) { MessageRow(row.name, row.message) }
+                else -> ListRow(row.onTap) { MeterRow(row, s.mode, room, long, s.timeRed) }
             }
         }
     }
@@ -299,8 +298,8 @@ private fun claudeRows(s: WidgetState, width: Dp, openApp: Action, open: Boolean
         !s.showClaude -> if (s.services.isEmpty()) {
             add(UsageRow(s.appName, openApp, message = "Tap to choose what to show"))
         }
-        s.needsLogin -> add(UsageRow(claude, openApp, message = "Tap to sign in"))
-        !s.hasData -> add(UsageRow(claude, actionRunCallback<RefreshAction>(), message = "Waiting for first update"))
+        s.needsLogin -> add(UsageRow(claude, openApp, message = "Tap to sign in", id = UsageWidget.CLAUDE))
+        !s.hasData -> add(UsageRow(claude, actionRunCallback<RefreshAction>(), message = "Waiting for first update", id = UsageWidget.CLAUDE))
         else -> {
             // Tapping a row opens Claude's usage page, except on the arrow and the name beside it.
             val usagePage = actionRunCallback<OpenClaudeUsageAction>()
@@ -308,11 +307,11 @@ private fun claudeRows(s: WidgetState, width: Dp, openApp: Action, open: Boolean
                 add(
                     UsageRow(
                         "$claude 5-hour", usagePage, value = "$it%", barPct = it,
-                        resets = s.fiveHourResets, oldAsOf = s.claudeOldAsOf,
+                        resets = s.fiveHourResets, oldAsOf = s.claudeOldAsOf, id = UsageWidget.CLAUDE, short = "5h",
                     )
                 )
             }
-            val prefix = if (width >= FULL_TEXT_MIN_WIDTH) "$claude · " else ""
+            val prefix = if (width >= FULL_TEXT_MIN_WIDTH && s.mode != DisplayMode.BOTH) "$claude · " else ""
             add(
                 UsageRow(
                     name = when {
@@ -324,13 +323,14 @@ private fun claudeRows(s: WidgetState, width: Dp, openApp: Action, open: Boolean
                     resets = s.sevenDayResets, oldAsOf = s.claudeOldAsOf,
                     opened = open.takeIf { s.extras.isNotEmpty() },
                     id = UsageWidget.CLAUDE,
+                    named = open,
                 )
             )
             if (open) s.extras.forEach { e ->
                 add(
                     UsageRow(
                         "$prefix${e.label}", usagePage, value = "${e.pct}%", barPct = e.pct,
-                        resets = e.resets, oldAsOf = s.claudeOldAsOf,
+                        resets = e.resets, oldAsOf = s.claudeOldAsOf, id = UsageWidget.CLAUDE, named = true,
                     )
                 )
             }
@@ -344,72 +344,10 @@ private fun textWidth(row: UsageRow, before: String): Float {
     return row.name.length * 7.2f + reset + row.value.length * 8.2f + if (row.opened != null) 20f else 0f
 }
 
-/** Every channel in one row of equal buttons, then the plus that adds more. */
-@Composable
-private fun ChannelRow(channels: List<ChannelChip>, width: Dp) {
-    val cell = ChannelLinks.cellWidth(width.value, channels.size)
-    val add = actionStartActivity(
-        Intent(LocalContext.current, MainActivity::class.java).setAction(MainActivity.ACTION_CHANNELS)
-    )
-    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (channels.size < GLANCE_CHILDREN) {
-            channels.forEach { Box(modifier = GlanceModifier.defaultWeight()) { ChannelButton(it, cell) } }
-        } else {
-            // A Glance row drops everything after its tenth child, so long lists go in two halves.
-            channels.chunked((channels.size + 1) / 2).forEach { half ->
-                Row(modifier = GlanceModifier.defaultWeight()) {
-                    half.forEach { Box(modifier = GlanceModifier.defaultWeight()) { ChannelButton(it, cell) } }
-                }
-            }
-        }
-        Box(
-            modifier = GlanceModifier.size(CHANNEL_HEIGHT).background(barTrack()).cornerRadius(15.dp).clickable(add),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_add),
-                contentDescription = "Add channels",
-                modifier = GlanceModifier.size(18.dp),
-                colorFilter = ColorFilter.tint(strong),
-            )
-        }
-    }
-}
-
-/** Opens a channel in the app that handles its address, or else the browser. */
-@Composable
-private fun ChannelButton(channel: ChannelChip, cell: Float) {
-    val open = actionStartActivity(
-        Intent(Intent.ACTION_VIEW, Uri.parse(channel.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    )
-    Box(modifier = GlanceModifier.fillMaxWidth().padding(end = ChannelLinks.GAP_DP.dp)) {
-        val button = GlanceModifier.fillMaxWidth().height(CHANNEL_HEIGHT).clickable(open)
-        if (channel.image != null) {
-            Box(modifier = button, contentAlignment = Alignment.Center) {
-                Image(
-                    provider = ImageProvider(channel.image),
-                    contentDescription = channel.name,
-                    modifier = GlanceModifier.size((cell - ChannelLinks.GAP_DP).coerceIn(14f, 28f).dp),
-                )
-            }
-        } else {
-            val text = ChannelLinks.fit(channel.emoji ?: channel.name, cell)
-            Box(modifier = button.background(barTrack()).cornerRadius(13.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    text,
-                    // A letter or an emoji stands in for an icon, so it can be larger.
-                    style = TextStyle(color = strong, fontSize = if (ChannelLinks.letters(text).size == 1) 15.sp else 12.sp),
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
 /** List entries need their own tap action; a tap on one doesn't reach the widget behind it. */
 @Composable
-private fun ListRow(onTap: Action, content: @Composable () -> Unit) {
-    Box(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 16.dp).clickable(onTap)) {
+private fun ListRow(onTap: Action, gap: Dp = 16.dp, content: @Composable () -> Unit) {
+    Box(modifier = GlanceModifier.fillMaxWidth().padding(bottom = gap).clickable(onTap)) {
         content()
     }
 }
@@ -548,36 +486,42 @@ private fun UpdateButton(text: String) {
     }
 }
 
-/** Last line, there with or without the rows above it: last check, search bar, sessions pop-up, settings. */
+/** Last line, there with or without the rows above it: last check, search bar, channels, sessions, lock, settings. */
 @Composable
-private fun Strip(updated: String?, openApp: Action, roomy: Boolean) {
+private fun Strip(updated: String?, openApp: Action, width: Dp) {
+    val roomy = width >= WIDE_MIN_WIDTH
+    // On the narrowest widget the buttons need the room that the time takes.
+    val time = updated.takeIf { roomy }
     Row(
         modifier = GlanceModifier.fillMaxWidth().height(STRIP_HEIGHT),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Only the time, since the refresh button beside it says what it is, and the search bar gets the rest.
-        if (updated != null) Text(updated, style = TextStyle(color = quiet, fontSize = 11.sp), maxLines = 1)
+        if (time != null) Text(time, style = TextStyle(color = quiet, fontSize = 11.sp), maxLines = 1)
         StripIcon(
             R.drawable.ic_refresh, "Refresh and look for an app update", actionRunCallback<RefreshAction>(),
             size = 15.dp, width = if (roomy) 32.dp else 26.dp, centered = true,
         )
-        Box(modifier = GlanceModifier.defaultWeight()) { SearchBar(roomy) }
-        val side = if (roomy) 32.dp else 25.dp
+        Box(modifier = GlanceModifier.defaultWeight()) { SearchBar(labeled = width >= FULL_TEXT_MIN_WIDTH) }
+        val side = if (roomy) 30.dp else 23.dp
+        val channels = Intent(LocalContext.current, ChannelsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        StripIcon(R.drawable.ic_chat, "Claude Duet channels", actionStartActivity(channels), width = side)
         val sessions = Intent(LocalContext.current, SessionsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         StripIcon(R.drawable.ic_menu, "Claude Code sessions", actionStartActivity(sessions), width = side)
+        StripIcon(R.drawable.ic_lock, "Lock the phone", actionRunCallback<LockAction>(), width = side)
         StripIcon(R.drawable.ic_settings, "Open ${LocalContext.current.getString(R.string.app_name)}", openApp, width = side)
     }
 }
 
 /** Opens Nova's search; all of the bar takes the tap. */
 @Composable
-private fun SearchBar(roomy: Boolean) {
+private fun SearchBar(labeled: Boolean) {
     val search = Intent(LocalContext.current, SearchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     Row(
         modifier = GlanceModifier.fillMaxWidth().height(STRIP_HEIGHT).background(barTrack()).cornerRadius(STRIP_HEIGHT / 2)
-            .padding(horizontal = if (roomy) 10.dp else 4.dp).clickable(actionStartActivity(search)),
+            .padding(horizontal = if (labeled) 10.dp else 4.dp).clickable(actionStartActivity(search)),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalAlignment = if (roomy) Alignment.Start else Alignment.CenterHorizontally,
+        horizontalAlignment = if (labeled) Alignment.Start else Alignment.CenterHorizontally,
     ) {
         Image(
             provider = ImageProvider(R.drawable.ic_search),
@@ -585,7 +529,7 @@ private fun SearchBar(roomy: Boolean) {
             modifier = GlanceModifier.size(16.dp),
             colorFilter = ColorFilter.tint(quiet),
         )
-        if (roomy) Text(
+        if (labeled) Text(
             "Search",
             style = TextStyle(color = quiet, fontSize = 13.sp),
             maxLines = 1,
@@ -637,8 +581,8 @@ private fun BarButton(iconRes: Int, contentDescription: String, tint: Boolean, o
 }
 
 /**
- * Name on the left, quiet reset time and bold figure on the right, slim bar underneath. The
- * mode only picks the bar: how much is used, how much of the time is gone, or both close together.
+ * Name on the left, quiet reset time and bold figure on the right, slim bar underneath. The mode
+ * picks the bar: how much is used, or how much of the time is gone. [IconRow] shows both.
  */
 @Composable
 private fun MeterRow(row: UsageRow, mode: DisplayMode, room: Float, longReset: Boolean, timeRed: Int) {
@@ -697,18 +641,114 @@ private fun MeterRow(row: UsageRow, mode: DisplayMode, room: Float, longReset: B
             )
         }
         val gap = if (row.opened == null) 8.dp else 4.dp
-        val usage = row.barPct.takeIf { mode != DisplayMode.TIME }
-        val time = resets?.gonePct.takeIf { mode != DisplayMode.USAGE }
-        if (usage != null) {
+        val time = resets?.gonePct
+        if (mode == DisplayMode.TIME && time != null) {
             Spacer(GlanceModifier.height(gap))
-            Bar(usage, row.color)
+            PlainBar(time, ColorProvider(timeColor(resets, row.colorRes, timeRed)))
+        } else if (mode != DisplayMode.TIME && row.barPct != null) {
+            Spacer(GlanceModifier.height(gap))
+            Bar(row.barPct, row.colorRes)
         }
-        if (time != null) {
-            Spacer(GlanceModifier.height(if (usage != null) 3.dp else gap))
-            // In the color of its service, like the usage bar above it, and red near the end.
-            val nearEnd = resets?.leftPct?.let { TimeFmt.isNearEnd(it, timeRed) } == true
-            PlainBar(time, if (nearEnd) ColorProvider(R.color.bar_nearly_out) else row.color)
+    }
+}
+
+/** In the color of its service, and red near the end. */
+private fun timeColor(resets: ResetTime?, own: Int, timeRed: Int): Int =
+    if (resets?.leftPct?.let { TimeFmt.isNearEnd(it, timeRed) } == true) R.color.bar_nearly_out else own
+
+/** "5h" or "1d" for a limit that resets within a day, as its service's icon also stands for a longer one. */
+internal fun shortMark(label: String): String? = when {
+    label.endsWith("-hour") -> label.removeSuffix("-hour").takeLastWhile { it.isDigit() } + "h"
+    label.endsWith("daily") -> "1d"
+    else -> null
+}
+
+/**
+ * A row without words: the service's icon, one line for the time with a stroke between its days, how
+ * long is left, and a ring with the percent used. The icon opens the details where there are any.
+ */
+@Composable
+private fun IconRow(row: UsageRow, s: WidgetState, room: Float) {
+    val context = LocalContext.current
+    val resets = row.resets
+    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        ServiceIcon(row, s)
+        if (row.barPct == null) {
+            // Nothing to fill a ring with: a message, or a credit in words.
+            Text(
+                if (row.named) row.name else row.message ?: row.value,
+                style = TextStyle(color = quiet, fontSize = 13.sp), modifier = GlanceModifier.defaultWeight(), maxLines = 1,
+            )
+            if (row.named) Text(row.value, style = TextStyle(color = strong, fontWeight = FontWeight.Bold, fontSize = 13.sp), maxLines = 1)
+            return@Row
         }
+        // The number left, for a service that the user set to show it.
+        val number = row.value.takeUnless { it.endsWith("%") }
+        val words = listOfNotNull(row.name.takeIf { row.named }, number).joinToString(" · ")
+        val left = when {
+            // An old figure matters more than when it resets.
+            row.oldAsOf != null -> "as of ${row.oldAsOf}"
+            else -> resets?.text ?: "no date"
+        }
+        Column(modifier = GlanceModifier.defaultWeight()) {
+            if (words.isNotEmpty()) {
+                Text(words, style = TextStyle(color = quiet, fontSize = 11.sp), maxLines = 1)
+                Spacer(GlanceModifier.height(3.dp))
+            }
+            val color = context.getColor(timeColor(resets, row.colorRes, s.timeRed))
+            val width = room - ICON_CELL.value - DAYS_WIDTH.value - 6 - RowArt.RING_DP
+            Image(
+                provider = ImageProvider(RowArt.line(context, resets?.gonePct, resets?.parts, s.dayMarks, color, width.coerceAtLeast(20f))),
+                contentDescription = resets?.gonePct?.let { "$it% of the time gone" },
+                modifier = GlanceModifier.fillMaxWidth().height(RowArt.LINE_HEIGHT_DP.dp),
+                contentScale = ContentScale.FillBounds,
+            )
+        }
+        val leftColor = when {
+            row.oldAsOf != null -> ColorProvider(R.color.stale)
+            resets?.soon == true -> ColorProvider(R.color.reset_soon)
+            else -> quiet
+        }
+        // As wide in every row, so that all lines end in the same place.
+        val leftBox = if (left.length <= 4) GlanceModifier.width(DAYS_WIDTH) else GlanceModifier.padding(start = 6.dp)
+        Box(modifier = leftBox, contentAlignment = Alignment.CenterEnd) {
+            Text(left, style = TextStyle(color = leftColor, fontSize = 12.sp), maxLines = 1)
+        }
+        Spacer(GlanceModifier.width(6.dp))
+        Image(
+            provider = ImageProvider(RowArt.ring(context, row.barPct, context.getColor(usageColor(row.barPct, row.colorRes)))),
+            contentDescription = "${row.barPct}% used",
+            modifier = GlanceModifier.size(RowArt.RING_DP.dp),
+        )
+    }
+}
+
+@Composable
+private fun ServiceIcon(row: UsageRow, s: WidgetState) {
+    val context = LocalContext.current
+    val icon = s.icons[row.id] ?: RowArt.letter(row.name, context.getColor(row.colorRes))
+    val mark = when {
+        row.opened != null -> if (row.opened) RowArt.CLOSE else RowArt.OPEN
+        ServiceIcons.isApi(row.id) -> RowArt.API
+        else -> row.short
+    }
+    val tap = if (row.opened == null) row.onTap else actionRunCallback<ToggleRowAction>(
+        actionParametersOf(ToggleRowAction.ID to row.id, ToggleRowAction.OPENED to row.opened)
+    )
+    Box(
+        // Higher and wider than the icon, as a finger is.
+        modifier = GlanceModifier.width(ICON_CELL).height(36.dp).clickable(tap),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Image(
+            provider = ImageProvider(RowArt.icon(context, icon, mark)),
+            contentDescription = when (row.opened) {
+                null -> row.name
+                true -> "Show all services"
+                false -> "Show only ${row.name}, with details"
+            },
+            modifier = GlanceModifier.size(RowArt.ICON_DP.dp),
+        )
     }
 }
 
@@ -753,15 +793,13 @@ private fun CompactMeter(label: String, pct: Int) {
 }
 
 @Composable
-private fun Bar(pct: Int, color: ColorProvider = accent) {
-    PlainBar(
-        pct,
-        when (UsageLevel.of(pct)) {
-            UsageLevel.NORMAL -> color
-            UsageLevel.HIGH -> ColorProvider(R.color.bar_high)
-            UsageLevel.NEARLY_OUT -> ColorProvider(R.color.bar_nearly_out)
-        },
-    )
+private fun Bar(pct: Int, colorRes: Int = R.color.accent) = PlainBar(pct, ColorProvider(usageColor(pct, colorRes)))
+
+/** A service's own color until its limit comes close. */
+private fun usageColor(pct: Int, own: Int): Int = when (UsageLevel.of(pct)) {
+    UsageLevel.NORMAL -> own
+    UsageLevel.HIGH -> R.color.bar_high
+    UsageLevel.NEARLY_OUT -> R.color.bar_nearly_out
 }
 
 @Composable

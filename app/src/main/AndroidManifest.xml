@@ -24,6 +24,9 @@
     <!-- Needed to resolve/launch the Claude app from the widget's usage bars. -->
     <queries>
         <package android:name="com.anthropic.claude" />
+        <!-- For their icons on the widget's rows. -->
+        <package android:name="com.openai.chatgpt" />
+        <package android:name="tech.butterfly.app" />
         <!-- For its search, behind the widget's search button. -->
         <package android:name="com.teslacoilsw.launcher" />
         <!-- Which of the user's apps are on this phone, and in which version. -->
@@ -71,6 +74,37 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ui.ChannelsActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|uiMode"
+            android:theme="@style/Theme.ClaudeUsage.Popup" />
+
+        <!-- For the widget's lock: asks once, and then Android lets the app lock the screen. -->
+        <activity
+            android:name=".lock.LockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|uiMode"
+            android:theme="@style/Theme.ClaudeUsage.Popup" />
+
+        <receiver
+            android:name=".lock.LockAdmin"
+            android:description="@string/lock_description"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/lock_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
 
         <activity
             android:name=".ui.UpdateActivity"

@@ -46,6 +46,7 @@ import com.usage.claudewidget.data.AuthState
 import com.usage.claudewidget.data.FetchResult
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.data.UsageRepository
+import com.usage.claudewidget.lock.PhoneLock
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.update.Push
 import com.usage.claudewidget.update.Updates
@@ -79,7 +80,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        /** Opens the app with the channels at the top, for the plus on the widget. */
+        /** Opens the app with the channels at the top, for the channels pop-up. */
         const val ACTION_CHANNELS = "com.usage.claudewidget.CHANNELS"
     }
 }
@@ -91,6 +92,7 @@ private const val ROWS = "rows"
 private const val BARS = "bars"
 private const val PHONE = "phone"
 private const val SEARCH = "search"
+private const val LOCK = "lock"
 private const val ALERTS = "alerts"
 private const val REFRESH = "refresh"
 private const val CHANGES = "changes"
@@ -125,6 +127,7 @@ private fun SetupScreen(addChannels: Boolean, visits: Int) {
                     BARS -> BarsSection()
                     PHONE -> PhoneSection()
                     SEARCH -> SearchSection()
+                    LOCK -> LockSection(visits)
                     ALERTS -> AlertSection(visits)
                     REFRESH -> RefreshSection(onChanged = { version++ })
                     CHANGES -> ChangeLog()
@@ -143,7 +146,7 @@ internal fun Header(name: String, line: String) {
     }
 }
 
-/** Every section with how it stands now. The channels come first where the widget's plus asked for them. */
+/** Every section with how it stands now. The channels come first where their pop-up asked for them. */
 private fun groups(context: Context, s: Storage, channelsFirst: Boolean): List<SectionGroup> {
     // The night colors, as the screen is black by day too.
     val night = Configuration(context.resources.configuration).apply {
@@ -152,7 +155,7 @@ private fun groups(context: Context, s: Storage, channelsFirst: Boolean): List<S
     fun color(res: Int) = Color(night.getColor(res))
     val gray = Color(0xFFB9B7B0)
     val channels = SectionInfo(
-        CHANNELS, "Claude Duet channels", s.channels.size.let { if (it == 0) "None on the widget yet" else "$it on the widget" },
+        CHANNELS, "Claude Duet channels", s.channels.size.let { if (it == 0) "None chosen yet" else "$it behind the widget's channels button" },
         R.drawable.ic_chat, color(R.color.accent),
     )
     val (updates, waits) = appsSummary(context)
@@ -193,11 +196,11 @@ private fun groups(context: Context, s: Storage, channelsFirst: Boolean): List<S
             listOf(
                 SectionInfo(ROWS, "Rows and names", "$shown rows shown", R.drawable.ic_rows, gray),
                 SectionInfo(
-                    BARS, "Bars",
+                    BARS, "Look of the rows",
                     when (s.displayMode) {
-                        DisplayMode.USAGE -> "Show the usage"
-                        DisplayMode.TIME -> "Show the time gone"
-                        DisplayMode.BOTH -> "Show usage and time"
+                        DisplayMode.USAGE -> "Names and a usage bar"
+                        DisplayMode.TIME -> "Names and a time bar"
+                        DisplayMode.BOTH -> "Icons, a time line and a ring"
                     },
                     R.drawable.ic_usage, gray,
                 ),
@@ -212,6 +215,7 @@ private fun groups(context: Context, s: Storage, channelsFirst: Boolean): List<S
                     R.drawable.ic_battery, color(R.color.reset_soon),
                 ),
                 SectionInfo(SEARCH, "Search bar", if (s.searchShortcut == null) "Pick Nova's search once" else "Opens Nova's search", R.drawable.ic_search, gray),
+                SectionInfo(LOCK, "Lock button", if (PhoneLock.isAllowed(context)) "Locks the phone" else "Needs Android's okay once", R.drawable.ic_lock, gray),
             ),
         ),
         SectionGroup(
