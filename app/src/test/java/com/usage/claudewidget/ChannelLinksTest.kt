@@ -2,6 +2,7 @@ package com.usage.claudewidget
 
 import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.data.ChannelLinks
+import com.usage.claudewidget.data.ClaudeGroups
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.json.JSONArray
@@ -39,6 +40,16 @@ class ChannelLinksTest {
     @Test fun readsSessionsTheSameWay() {
         val links = ChannelLinks.fromPage(JSONArray("""[["session_Aa1","Fix it"],["chan_Bb2","No"]]"""), "code", "session_")
         assertEquals(listOf(ChannelLink("Fix it", "https://claude.ai/code/session_Aa1")), links)
+    }
+
+    @Test fun readsTheGroupsOfThePage() {
+        val found = ClaudeGroups.fromPage(JSONArray("""[[["Home",["session_Aa1","session_Aa1","x\"y"]],["Empty",[]],["",["session_Bb2"]]],"settings 200, lists 2\u00e9"]"""))
+        assertEquals(listOf("Home" to listOf("https://claude.ai/code/session_Aa1")), found.groups)
+        assertEquals("settings 200, lists 2", found.detail)
+        assertEquals(ClaudeGroups.NONE, ClaudeGroups.fromPage(null))
+        assertEquals(ClaudeGroups.NONE, ClaudeGroups.fromPage(JSONArray("[1]")))
+        // Nothing but an id goes into the page.
+        assertEquals("(window.__aiGroups && window.__aiGroups.look('ab-1x'))", ClaudeGroups.look("ab-1'\");x"))
     }
 
     @Test fun lettersKeepEmojiWhole() {

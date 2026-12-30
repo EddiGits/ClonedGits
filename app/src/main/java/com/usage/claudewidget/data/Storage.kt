@@ -160,6 +160,16 @@ class Storage private constructor(
         get() = snapshot.getString("search_shortcut", null)
         set(v) = snapshot.edit().putString("search_shortcut", v).apply()
 
+    /** The pencil on the widget, which opens the chat at [editChat]. */
+    var editButton: Boolean
+        get() = snapshot.getBoolean("edit_button", true)
+        set(v) = snapshot.edit().putBoolean("edit_button", v).apply()
+
+    /** Address of the channel in which the user has the widget changed; null until they picked one. */
+    var editChat: String?
+        get() = secure.getString("edit_chat", null)
+        set(v) = secure.edit().putString("edit_chat", v).apply()
+
     /** The one service whose details the widget shows, with all others hidden; null shows them all. */
     var opened: String?
         get() = snapshot.getString("opened", null)
@@ -207,6 +217,11 @@ class Storage private constructor(
     var sessionsLookedAt: Long
         get() = snapshot.getLong("sessions_looked", 0L)
         set(v) = snapshot.edit().putLong("sessions_looked", v).apply()
+
+    /** Whether the sessions were looked up since the app can read their groups too. */
+    var groupsLookedUp: Boolean
+        get() = snapshot.getBoolean("groups_looked", false)
+        set(v) = snapshot.edit().putBoolean("groups_looked", v).apply()
 
     /** Newest version seen on GitHub, as Release writes it. */
     var newestRelease: String?

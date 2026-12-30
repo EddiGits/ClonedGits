@@ -141,7 +141,7 @@ internal fun SessionsScreen(
     }
     LaunchedEffect(message, looking) {
         if (message != null && !looking) {
-            delay(8000)
+            delay(if (message.length > 120) 30_000 else 8000)
             onMessageGone()
         }
     }

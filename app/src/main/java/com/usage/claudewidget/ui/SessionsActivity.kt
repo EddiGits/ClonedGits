@@ -123,13 +123,19 @@ private fun Sessions(shared: String?, onSharedDone: () -> Unit, close: () -> Uni
             message = when (val r = ClaudeListFinder.SESSIONS.find(activity)) {
                 is ClaudeListFinder.Result.Found -> {
                     storage.sessionsLookedAt = System.currentTimeMillis()
-                    val new = book.withFound(r.links)
+                    storage.groupsLookedUp = true
+                    val all = book.withFound(r.links)
+                    val new = all.withClaudeGroups(r.groups.groups)
+                    val sorted = new.sorted.size - all.sorted.size
                     val added = new.all.size - book.all.size
                     val linked = book.waitingCount - new.waitingCount
                     change(new, null)
                     listOfNotNull(
                         "$added new".takeIf { added > 0 }, "$linked got their link".takeIf { linked > 0 },
-                    ).joinToString(", ").ifEmpty { "No new sessions" }
+                        "$sorted sorted into your groups from Claude".takeIf { sorted > 0 },
+                    ).joinToString(", ").ifEmpty { "No new sessions" } +
+                        // What it takes to find out where Claude keeps them, in a form that a picture can show.
+                        if (r.groups.groups.isEmpty() && !new.hasGroups) ". Your groups weren't found in Claude. (${r.groups.detail})" else ""
                 }
                 ClaudeListFinder.Result.NeedsLogin -> "Sign in to Claude in the ${context.getString(R.string.app_name)} app first."
                 is ClaudeListFinder.Result.Nothing -> "Found no sessions on claude.ai. You can paste them instead. (${r.detail})"
@@ -140,7 +146,7 @@ private fun Sessions(shared: String?, onSharedDone: () -> Unit, close: () -> Uni
     }
 
     LaunchedEffect(Unit) {
-        if (storage.isLoggedIn && System.currentTimeMillis() - storage.sessionsLookedAt > LOOK_AGAIN_MS) look()
+        if (storage.isLoggedIn && (!storage.groupsLookedUp || System.currentTimeMillis() - storage.sessionsLookedAt > LOOK_AGAIN_MS)) look()
     }
 
     var loaded by remember { mutableStateOf<String?>(null) }

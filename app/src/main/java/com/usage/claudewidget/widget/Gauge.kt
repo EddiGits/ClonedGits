@@ -22,8 +22,8 @@ object Gauge {
     enum class Tone(val deep: Int, val light: Int) {
         GREEN(0xFF1FA97C.toInt(), 0xFF7BE3A1.toInt()),
         BLUE(0xFF5B7CFA.toInt(), 0xFFB18CFF.toInt()),
-        ORANGE(0xFFF08A24.toInt(), 0xFFFFC658.toInt()),
-        RED(0xFFD92D4A.toInt(), 0xFFFF7A5C.toInt()),
+        /** On a tile that is colored itself. */
+        WHITE(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt()),
     }
 
     // Visible on a light and on a dark widget.
@@ -54,7 +54,7 @@ object Gauge {
             canvas.drawArc(edge, -90f, sweep(pct), false, paint)
         }
         context.getDrawable(iconRes)?.mutate()?.let { icon ->
-            val from = (size * 0.28f).roundToInt()
+            val from = (size * if (tone == Tone.WHITE) 0.24f else 0.28f).roundToInt()
             icon.setBounds(from, from, size - from, size - from)
             icon.setTint(if (night) tone.light else tone.deep)
             icon.draw(canvas)

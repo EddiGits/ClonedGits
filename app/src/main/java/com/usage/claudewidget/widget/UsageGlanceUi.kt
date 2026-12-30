@@ -73,6 +73,9 @@ data class WidgetState(
     /** Like [ServiceRows.oldAsOf], for Claude's rows. */
     val claudeOldAsOf: String? = null,
     val bottomBar: Boolean = true,
+    val editButton: Boolean = true,
+    /** Address of the chat that the pencil opens; null until the user picked one. */
+    val editChat: String? = null,
     /** Null while its bar is switched off. */
     val battery: Battery? = null,
     /** Null while its line is switched off. */
@@ -123,7 +126,13 @@ private val COMPACT_MAX_WIDTH = 130.dp
 private val WIDE_MIN_WIDTH = 280.dp
 private val FULL_TEXT_MIN_WIDTH = 340.dp
 private val STRIP_HEIGHT = 30.dp
+
+/** From here on the list keeps room above the phone's lines and two rows of buttons. */
+internal val TALL_MIN_HEIGHT = 230.dp
 private val TWO_TILES_MIN_WIDTH = 240.dp
+
+/** Just enough for "100%" beside a tile that warns. */
+private val CALM_TILE = 118.dp
 private val ICON_CELL = 38.dp
 private val DAYS_WIDTH = 34.dp
 private val ROW_GAP = 8.dp
@@ -193,14 +202,14 @@ fun UsageWidgetContent(state: WidgetState, scrolls: Boolean = true) {
 @Composable
 private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) {
     // On a short widget the phone's own lines go to the end of the list, so the figures keep their room.
-    val pinned = height >= 170.dp
+    val tall = height >= TALL_MIN_HEIGHT
     val inner = width - EDGE * 2
     val phone = s.battery != null || s.ring != null
     val openApp = actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))
     Column(modifier = GlanceModifier.fillMaxSize()) {
         val rows = buildList {
             addAll(usageRows(s, width, openApp))
-            if (phone && !pinned) add { PhoneLines(s, inner) }
+            if (phone && !tall) add { PhoneLines(s, inner) }
         }
         if (scrolls) {
             // A list, so a small widget scrolls instead of cutting services off.
@@ -212,14 +221,18 @@ private fun FullLayout(s: WidgetState, width: Dp, height: Dp, scrolls: Boolean) 
                 rows.forEach { row -> row() }
             }
         }
-        if (phone && pinned) PhoneLines(s, inner)
+        if (phone && tall) PhoneLines(s, inner)
         if (s.bottomBar) {
             Spacer(GlanceModifier.height(8.dp))
             BottomBar()
         }
         if (s.updates.isNotEmpty()) UpdateButton(updateText(s.updates, inner.value - 24f))
         Spacer(GlanceModifier.height(6.dp))
-        Strip(s.updated, openApp, width)
+        if (tall) {
+            TimeRow(s.updated, width)
+            Spacer(GlanceModifier.height(4.dp))
+            LastRow(s, openApp, width)
+        } else OnlyRow(s, openApp, width)
     }
 }
 
@@ -365,18 +378,24 @@ private fun MessageRow(title: String, message: String) {
     }
 }
 
-/** Battery and ring volume, as a tile each: beside one another, or one below the other on a narrow widget. */
+/**
+ * Battery and ring volume, as a tile each: beside one another, or one below the other on a narrow
+ * widget. One that warns is all red, and takes room from the other.
+ */
 @Composable
 private fun PhoneLines(s: WidgetState, inner: Dp) {
+    val batteryWarns = s.battery?.isLow(s.batteryLow) == true
+    val ringWarns = s.ring != null && s.ring.warning(s.ringLow) != RingVolume.Warning.NONE
     val tiles = buildList<@Composable (GlanceModifier) -> Unit> {
-        s.battery?.let { battery -> add { BatteryTile(battery, s.batteryLow, it) } }
-        s.ring?.let { ring -> add { RingTile(ring, s.ringLow, it) } }
+        s.battery?.let { battery -> add { BatteryTile(battery, batteryWarns, it) } }
+        s.ring?.let { ring -> add { RingTile(ring, ringWarns, it) } }
     }
     if (tiles.size == 2 && inner >= TWO_TILES_MIN_WIDTH) {
+        fun part(warns: Boolean, other: Boolean, rest: GlanceModifier) = if (other && !warns) GlanceModifier.width(CALM_TILE) else rest
         Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 6.dp)) {
-            tiles[0](GlanceModifier.defaultWeight())
+            tiles[0](part(batteryWarns, ringWarns, GlanceModifier.defaultWeight()))
             Spacer(GlanceModifier.width(10.dp))
-            tiles[1](GlanceModifier.defaultWeight())
+            tiles[1](part(ringWarns, batteryWarns, GlanceModifier.defaultWeight()))
         }
     } else {
         Column(modifier = GlanceModifier.fillMaxWidth()) {
@@ -386,24 +405,21 @@ private fun PhoneLines(s: WidgetState, inner: Dp) {
 }
 
 @Composable
-private fun BatteryTile(battery: Battery, low: Int, modifier: GlanceModifier) = PhoneTile(
+private fun BatteryTile(battery: Battery, warns: Boolean, modifier: GlanceModifier) = PhoneTile(
     battery.pct,
-    if (battery.isLow(low)) Gauge.Tone.RED else Gauge.Tone.GREEN,
+    Gauge.Tone.GREEN,
     if (battery.charging) R.drawable.ic_bolt else R.drawable.ic_battery,
     "${battery.pct}%",
-    if (battery.charging) "Charging" else "Battery",
+    if (battery.charging) "Charging" else if (warns) "Battery low" else "Battery",
+    warns,
     modifier.clickable(actionStartActivity(Battery.settings(LocalContext.current))),
     description = "Open battery settings",
 )
 
 @Composable
-private fun RingTile(ring: RingVolume, low: Int, modifier: GlanceModifier) = PhoneTile(
+private fun RingTile(ring: RingVolume, warns: Boolean, modifier: GlanceModifier) = PhoneTile(
     ring.pct,
-    when (ring.warning(low)) {
-        RingVolume.Warning.VERY_LOW -> Gauge.Tone.RED
-        RingVolume.Warning.LOW -> Gauge.Tone.ORANGE
-        RingVolume.Warning.NONE -> Gauge.Tone.BLUE
-    },
+    Gauge.Tone.BLUE,
     when (ring.mode) {
         RingVolume.Mode.RINGS -> R.drawable.ic_bell
         RingVolume.Mode.VIBRATES -> R.drawable.ic_vibrate
@@ -411,6 +427,7 @@ private fun RingTile(ring: RingVolume, low: Int, modifier: GlanceModifier) = Pho
     },
     ring.text,
     "Ringer", // short enough for a tile on a narrow widget
+    warns,
     modifier.clickable(actionRunCallback<SetRingAction>()),
     description = "Tap for ${RingVolume.TAP_PCT}%",
 )
@@ -422,26 +439,36 @@ private fun PhoneTile(
     iconRes: Int,
     figure: String,
     label: String,
+    warns: Boolean,
     modifier: GlanceModifier,
     description: String? = null,
 ) {
+    // A word such as Vibrate is wider than a figure.
+    val word = figure.length > 4
     Row(
-        modifier = modifier.background(ColorProvider(R.color.tile)).cornerRadius(20.dp).padding(9.dp),
+        modifier = modifier.background(ColorProvider(if (warns) R.color.warning else R.color.tile)).cornerRadius(20.dp).padding(9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
-            provider = ImageProvider(Gauge.draw(LocalContext.current, pct, tone, iconRes)),
+            // A full ring when it warns, as the little that is left would hardly show.
+            provider = ImageProvider(Gauge.draw(LocalContext.current, if (warns) 100 else pct, if (warns) Gauge.Tone.WHITE else tone, iconRes)),
             contentDescription = description,
             modifier = GlanceModifier.size(Gauge.SIZE_DP.dp),
         )
         Column(modifier = GlanceModifier.padding(start = 9.dp)) {
             Text(
                 figure,
-                // A word such as Vibrate is wider than a figure.
-                style = TextStyle(color = strong, fontWeight = FontWeight.Bold, fontSize = if (figure.length > 4) 15.sp else 19.sp),
+                style = TextStyle(
+                    color = if (warns) ColorProvider(R.color.on_warning) else strong, fontWeight = FontWeight.Bold,
+                    fontSize = if (warns) (if (word) 18.sp else 23.sp) else if (word) 15.sp else 19.sp,
+                ),
                 maxLines = 1,
             )
-            Text(label, style = TextStyle(color = quiet, fontSize = 11.sp), maxLines = 1)
+            Text(
+                label,
+                style = TextStyle(color = if (warns) ColorProvider(R.color.on_warning) else quiet, fontSize = if (warns) 12.sp else 11.sp),
+                maxLines = 1,
+            )
         }
     }
 }
@@ -486,31 +513,79 @@ private fun UpdateButton(text: String) {
     }
 }
 
-/** Last line, there with or without the rows above it: last check, search bar, channels, sessions, lock, settings. */
+/** Last check and refresh on the left, the two lists on the right. */
 @Composable
-private fun Strip(updated: String?, openApp: Action, width: Dp) {
-    val roomy = width >= WIDE_MIN_WIDTH
-    // On the narrowest widget the buttons need the room that the time takes.
-    val time = updated.takeIf { roomy }
-    Row(
-        modifier = GlanceModifier.fillMaxWidth().height(STRIP_HEIGHT),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Only the time, since the refresh button beside it says what it is, and the search bar gets the rest.
-        if (time != null) Text(time, style = TextStyle(color = quiet, fontSize = 11.sp), maxLines = 1)
-        StripIcon(
-            R.drawable.ic_refresh, "Refresh and look for an app update", actionRunCallback<RefreshAction>(),
-            size = 15.dp, width = if (roomy) 32.dp else 26.dp, centered = true,
-        )
-        Box(modifier = GlanceModifier.defaultWeight()) { SearchBar(labeled = width >= FULL_TEXT_MIN_WIDTH) }
-        val side = if (roomy) 30.dp else 23.dp
-        val channels = Intent(LocalContext.current, ChannelsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        StripIcon(R.drawable.ic_chat, "Claude Duet channels", actionStartActivity(channels), width = side)
-        val sessions = Intent(LocalContext.current, SessionsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        StripIcon(R.drawable.ic_menu, "Claude Code sessions", actionStartActivity(sessions), width = side)
-        StripIcon(R.drawable.ic_lock, "Lock the phone", actionRunCallback<LockAction>(), width = side)
-        StripIcon(R.drawable.ic_settings, "Open ${LocalContext.current.getString(R.string.app_name)}", openApp, width = side)
-    }
+private fun TimeRow(updated: String?, width: Dp) = Row(
+    modifier = GlanceModifier.fillMaxWidth().height(STRIP_HEIGHT),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    TimeAndRefresh(updated)
+    Spacer(GlanceModifier.defaultWeight())
+    Lists(sideWidth(width))
+}
+
+/** The end of the widget: the search bar, as wide as the buttons beside it leave it. */
+@Composable
+private fun LastRow(s: WidgetState, openApp: Action, width: Dp) = Row(
+    modifier = GlanceModifier.fillMaxWidth().height(STRIP_HEIGHT),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Box(modifier = GlanceModifier.defaultWeight()) { SearchBar(labeled = width >= WIDE_MIN_WIDTH) }
+    if (s.editButton) EditIcon(s.editChat, sideWidth(width))
+    SettingsAndLock(openApp, sideWidth(width))
+}
+
+/** Both rows in one, on a widget too low for two; what doesn't fit beside the rest gives way. */
+@Composable
+private fun OnlyRow(s: WidgetState, openApp: Action, width: Dp) = Row(
+    modifier = GlanceModifier.fillMaxWidth().height(STRIP_HEIGHT),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    val side = if (width >= FULL_TEXT_MIN_WIDTH) 30.dp else sideWidth(width) - 4.dp
+    TimeAndRefresh(s.updated.takeIf { width >= FULL_TEXT_MIN_WIDTH })
+    Box(modifier = GlanceModifier.defaultWeight()) { SearchBar(labeled = false) }
+    Lists(side)
+    if (s.editButton && width >= WIDE_MIN_WIDTH) EditIcon(s.editChat, side)
+    SettingsAndLock(openApp, side)
+}
+
+private fun sideWidth(width: Dp): Dp = if (width >= WIDE_MIN_WIDTH) 34.dp else 27.dp
+
+/** Only the time, since the refresh button beside it says what it is. */
+@Composable
+private fun TimeAndRefresh(time: String?) {
+    if (time != null) Text(time, style = TextStyle(color = quiet, fontSize = 11.sp), maxLines = 1)
+    StripIcon(
+        R.drawable.ic_refresh, "Refresh and look for an app update", actionRunCallback<RefreshAction>(),
+        size = 15.dp, width = if (time != null) 32.dp else 26.dp, centered = true,
+    )
+}
+
+@Composable
+private fun Lists(side: Dp) {
+    val channels = Intent(LocalContext.current, ChannelsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    StripIcon(R.drawable.ic_chat, "Claude Duet channels", actionStartActivity(channels), width = side)
+    val sessions = Intent(LocalContext.current, SessionsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    StripIcon(R.drawable.ic_menu, "Claude Code sessions", actionStartActivity(sessions), width = side)
+}
+
+/** Opens the chat in which the user has this widget changed; the first tap asks which one that is. */
+@Composable
+private fun EditIcon(chat: String?, side: Dp) {
+    val pick = Intent(LocalContext.current, ChannelsActivity::class.java).setAction(ChannelsActivity.ACTION_PICK)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    StripIcon(
+        R.drawable.ic_edit, "Change this widget",
+        if (chat == null) actionStartActivity(pick)
+        else actionRunCallback<OpenServiceAction>(actionParametersOf(OpenServiceAction.URL to chat)),
+        width = side,
+    )
+}
+
+@Composable
+private fun SettingsAndLock(openApp: Action, side: Dp) {
+    StripIcon(R.drawable.ic_settings, "Open ${LocalContext.current.getString(R.string.app_name)}", openApp, width = side)
+    StripIcon(R.drawable.ic_lock, "Lock the phone", actionRunCallback<LockAction>(), width = side)
 }
 
 /** Opens Nova's search; all of the bar takes the tap. */

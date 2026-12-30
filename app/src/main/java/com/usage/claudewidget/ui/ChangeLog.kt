@@ -9,6 +9,12 @@ private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.18" to listOf(
+        "The battery and the ring volume turn all red when they are low, and the ring volume also on vibrate or silent",
+        "The search bar, the settings and the lock are on a last row of their own",
+        "A pencil opens the chat in which you change this widget; the first tap asks which one",
+        "The sessions pop-up takes your groups from Claude; what you move stays where you put it",
+    ),
     "1.17" to listOf(
         "The lock on the widget no longer asks for the PIN: your fingerprint opens the phone again. Switch it on once in Android's accessibility list",
         "Alert Bars is started when the ring volume gets low or the phone is on vibrate or silent; there is a switch under Battery and ring volume",

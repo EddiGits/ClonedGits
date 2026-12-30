@@ -94,6 +94,7 @@ private const val BARS = "bars"
 private const val PHONE = "phone"
 private const val SEARCH = "search"
 private const val LOCK = "lock"
+private const val EDIT = "edit"
 private const val ALERTS = "alerts"
 private const val REFRESH = "refresh"
 private const val CHANGES = "changes"
@@ -128,6 +129,7 @@ private fun SetupScreen(addChannels: Boolean, visits: Int) {
                     BARS -> BarsSection()
                     PHONE -> PhoneSection()
                     SEARCH -> SearchSection()
+                    EDIT -> EditSection(visits)
                     LOCK -> LockSection(visits)
                     ALERTS -> AlertSection(visits)
                     REFRESH -> RefreshSection(onChanged = { version++ })
@@ -216,6 +218,11 @@ private fun groups(context: Context, s: Storage, channelsFirst: Boolean): List<S
                     R.drawable.ic_battery, color(R.color.reset_soon),
                 ),
                 SectionInfo(SEARCH, "Search bar", if (s.searchShortcut == null) "Pick Nova's search once" else "Opens Nova's search", R.drawable.ic_search, gray),
+                SectionInfo(
+                    EDIT, "Edit button",
+                    if (!s.editButton) "Off" else editChatName(s)?.let { "Opens $it" } ?: "Asks once which chat it opens",
+                    R.drawable.ic_edit, gray,
+                ),
                 SectionInfo(LOCK, "Lock button", if (PhoneLock.isAllowed(context)) "Locks the phone" else "Off", R.drawable.ic_lock, gray),
             ),
         ),

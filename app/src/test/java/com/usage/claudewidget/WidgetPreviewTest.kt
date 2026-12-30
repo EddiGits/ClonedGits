@@ -231,8 +231,28 @@ class WidgetPreviewTest {
     private val phone = weekly.copy(battery = Battery(82, charging = false), ring = RingVolume(60, RingVolume.Mode.RINGS))
     @Test fun drawChargingAndLowVolume() = draw(
         "charging", weekly.copy(battery = Battery(8, charging = true), ring = RingVolume(13, RingVolume.Mode.RINGS)), 300, 480,
-        "Charging", "8%", "13%",
+        "Charging", "8%", "13%", hidden = listOf("Battery low"),
     )
+    /** Both warn: the whole tile is red, on a light and on a dark widget. */
+    @Test @Config(sdk = [34], qualifiers = "+night") fun drawWarnings() {
+        val low = iconRows.copy(battery = Battery(8, charging = false), ring = RingVolume(0, RingVolume.Mode.VIBRATES))
+        draw("warnings", low, 320, 480, "8%", "Battery low", "Vibrate", "Ringer", "Tap for 80%", "Change this widget")
+        draw("warning-ring", low.copy(battery = Battery(45, charging = false)), 320, 480, "45%", "Battery", "Vibrate", hidden = listOf("Battery low"))
+        draw("warning-battery", low.copy(ring = RingVolume(100, RingVolume.Mode.RINGS)), 300, 480, "Battery low", "100%", hidden = listOf("Vibrate"))
+        draw("warnings-narrow", low, 180, 480, "Battery low", "Vibrate")
+    }
+    /** What warns is red all over, and only that. */
+    @Test fun aWarningFillsItsTile() {
+        fun red(battery: Int, ring: Int): Boolean {
+            draw("warning-check", weekly.copy(battery = Battery(battery, charging = false), ring = RingVolume(ring, RingVolume.Mode.RINGS)), 300, 480)
+            val picture = android.graphics.BitmapFactory.decodeFile("build/preview/warning-check.png")
+            var count = 0
+            for (x in 0 until picture.width step 4) for (y in 0 until picture.height step 4) if (picture.getPixel(x, y) == 0xFFD50F25.toInt()) count++
+            File("build/preview/warning-check.png").delete()
+            return count > picture.width * picture.height / 16 / 50
+        }
+        assertEquals(listOf(false, true, true), listOf(red(82, 60), red(82, 13), red(9, 60)))
+    }
     @Test fun drawBatteryNarrow() = draw("battery-narrow", phone, 180, 480, "82%", "60%")
     @Test @Config(sdk = [34], qualifiers = "+night") fun drawBatteryNight() = draw("battery-night", phone, 340, 480, "82%", "60%")
     @Test fun drawBattery() =
@@ -260,7 +280,7 @@ class WidgetPreviewTest {
         "icon-rows", iconRows, 360, 480,
         "Show only Claude weekly, with details", "ChatGPT weekly", "Manus monthly", "Claude API monthly", "ChatGPT API monthly",
         "4d", "12d", "9h", "17d", "58% used", "93% used", "0% used", "39% of the time gone", "Search",
-        "Claude Duet channels", "Claude Code sessions", "Lock the phone", hidden = noWords,
+        "Claude Duet channels", "Claude Code sessions", "Change this widget", "Lock the phone", hidden = noWords,
     )
     @Test @Config(sdk = [34], qualifiers = "+night") fun drawIconRowsNight() = draw("icon-rows-night", iconRows, 360, 480, "58% used", "4d")
     @Test fun drawIconRowsWithDots() = draw("icon-rows-dots", iconRows.copy(dayMarks = DayMarks.DOTS), 360, 480, "58% used")
@@ -302,6 +322,9 @@ class WidgetPreviewTest {
     @Test @Config(sdk = [34], qualifiers = "w360dp-h640dp-xxhdpi") fun drawChannelsAndLock() {
         val channels = listOf("Home", "Garden", "Recipes", "Budget").map { ChannelLink(it, "https://claude.ai/messages/$it") }
         popUp("channels-pop-up") { ChannelList(channels, mapOf(channels[1].url to "\uD83C\uDF31"), onOpen = {}, onEdit = {}, close = {}) }
+        popUp("edit-pop-up") {
+            ChannelList(channels, emptyMap(), onOpen = {}, onEdit = {}, close = {}, title = "Edit button", line = "In which chat do you change this widget? The pencil opens it from now on.")
+        }
         popUp("lock-pop-up") { LockQuestion(onAllow = {}, onAppInfo = {}, close = {}) }
     }
 
@@ -334,8 +357,12 @@ class WidgetPreviewTest {
     @Test fun drawPhoneWidth() =
         draw("phone-width", full, 300, 480, "Claude weekly", "Resets in 4d · ", "58%", "Resets in 12d · ", "16%")
     @Test fun drawNarrow() = draw("narrow", full, 220, 480, "Claude", "58%", "ElevenLabs monthly", REFRESH)
-    @Test fun drawNarrowest() = draw("narrowest", weekly, 180, 360, "Claude", REFRESH, "Search in Nova", "Claude Duet channels", "Claude Code sessions", "Lock the phone", "Open Eddi Station", hidden = listOf("6:06 PM"))
-    @Test fun drawShort() = draw("short", full, 370, 200, "Claude 5-hour", "31%")
+    @Test fun drawNarrowest() = draw("narrowest", weekly, 180, 360, "Claude", REFRESH, "6:06 PM", "Search in Nova", "Claude Duet channels", "Claude Code sessions", "Change this widget", "Lock the phone", "Open Eddi Station")
+    @Test fun drawShort() = draw("short", full, 370, 200, "Claude 5-hour", "31%", "6:06 PM", "Search in Nova", "Change this widget")
+    @Test fun drawShortAndNarrow() =
+        draw("short-narrow", weekly, 180, 200, "Claude", "Search in Nova", "Claude Code sessions", "Lock the phone", hidden = listOf("6:06 PM", "Change this widget"))
+    @Test fun thePencilCanBeSwitchedOff() =
+        draw("no-pencil", weekly.copy(editButton = false), 300, 420, "Search in Nova", "Lock the phone", hidden = listOf("Change this widget"))
     @Test fun drawNotConnected() =
         draw("not-connected", notConnected, 370, 380, "Claude weekly", "Manus", "Tap to connect")
     @Test fun drawWithoutClaude() = draw("without-claude", mixed, 370, 340, "Claude", "Tap to sign in", "ChatGPT weekly")

@@ -41,10 +41,16 @@ import com.usage.claudewidget.data.ChannelImages
 import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.data.Storage
+import com.usage.claudewidget.widget.UsageWidget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The pop-up behind the widget's channels button: the user's Claude Duet channels, in the order set
- * in the app. It reads only what is on the phone, so it is there at once.
+ * in the app. It reads only what is on the phone, so it is there at once. With [ACTION_PICK] it asks
+ * which of them the widget's pencil opens.
  */
 class ChannelsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,6 +58,7 @@ class ChannelsActivity : ComponentActivity() {
         val storage = Storage.get(this)
         val channels = storage.channels
         val icons = storage.channelIcons
+        val picks = intent?.action == ACTION_PICK
         setContent {
             BlackTheme {
                 // A tap beside the list closes it, as with any pop-up.
@@ -62,9 +69,23 @@ class ChannelsActivity : ComponentActivity() {
                     Surface(
                         modifier = Modifier.fillMaxWidth(0.94f).quietTap {}, shape = RoundedCornerShape(28.dp),
                         color = MaterialTheme.colorScheme.background,
-                    ) { ChannelList(channels, icons, onOpen = ::open, onEdit = ::edit, close = { finish() }) }
+                    ) {
+                        if (picks) ChannelList(
+                            channels, icons, onOpen = ::pick, onEdit = ::edit, close = { finish() },
+                            title = "Edit button", line = "In which chat do you change this widget? The pencil opens it from now on.",
+                        ) else ChannelList(channels, icons, onOpen = ::open, onEdit = ::edit, close = { finish() })
+                    }
                 }
             }
+        }
+    }
+
+    private fun pick(channel: ChannelLink) {
+        Storage.get(this).editChat = channel.url
+        CoroutineScope(Dispatchers.Main).launch {
+            // The widget first, as this ends with the pop-up.
+            withTimeoutOrNull(2_000) { UsageWidget.change(applicationContext) { it.copy(editChat = channel.url) } }
+            if (intent?.getBooleanExtra(ONLY_PICK, false) == true) finish() else open(channel)
         }
     }
 
@@ -81,6 +102,12 @@ class ChannelsActivity : ComponentActivity() {
         )
         finish()
     }
+
+    companion object {
+        /** Asks which channel the pencil opens, and opens it, unless [ONLY_PICK] is set. */
+        const val ACTION_PICK = "com.usage.claudewidget.PICK_EDIT_CHAT"
+        const val ONLY_PICK = "only_pick"
+    }
 }
 
 @Composable
@@ -90,13 +117,19 @@ internal fun ChannelList(
     onOpen: (ChannelLink) -> Unit,
     onEdit: () -> Unit,
     close: () -> Unit,
+    title: String = "Channels",
+    line: String? = null,
 ) {
     Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Channels", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 6.dp))
+            Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 6.dp))
             IconTap(R.drawable.ic_edit, "Choose, name and sort channels", MaterialTheme.colorScheme.onSurface, onClick = onEdit)
             IconTap(R.drawable.ic_close, "Close", onClick = close)
         }
+        if (line != null) Text(
+            line, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
+        )
         if (channels.isEmpty()) {
             Quiet("No channels chosen yet.")
             Button(onClick = onEdit, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("Choose channels") }

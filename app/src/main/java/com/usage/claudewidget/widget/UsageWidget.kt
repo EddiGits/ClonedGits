@@ -55,8 +55,8 @@ class UsageWidget : GlanceAppWidget() {
     companion object {
         // Wider: room for "Updated" and "Resets in" (a phone's full width), then for full names.
         private val FULL_WIDTHS = listOf(180, 280, 340)
-        // Taller: room for the phone's lines under the list.
-        private val FULL_HEIGHTS = listOf(110, 170)
+        // Taller: room for the phone's lines under the list, and for a last row of its own.
+        private val FULL_HEIGHTS = listOf(110, TALL_MIN_HEIGHT.value.toInt())
 
         /** Key of Claude's own rows among the choices of what to show. */
         const val CLAUDE = "claude"
@@ -131,6 +131,8 @@ private object StateReader {
             updated = updatedAt?.let { clock(it, now) },
             claudeOldAsOf = s.fetchedAt.takeIf { it > 0L && TimeFmt.isStale(it, now) }?.let { clock(it, now) },
             bottomBar = s.bottomBar,
+            editButton = s.editButton,
+            editChat = s.editChat,
             battery = if (s.batteryBar) Battery.read(context) else null,
             ring = if (s.ringLine) RingVolume.read(context) else null,
             updates = Updates.offers(context).map { it.name },

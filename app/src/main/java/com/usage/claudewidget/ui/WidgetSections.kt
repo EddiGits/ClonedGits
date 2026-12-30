@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.usage.claudewidget.alert.AlertBars
 import com.usage.claudewidget.data.ChannelImages
+import com.usage.claudewidget.data.ChannelLinks
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.lock.LockActivity
 import com.usage.claudewidget.lock.PhoneLock
@@ -138,6 +139,32 @@ private fun RowIcon(id: String, changed: () -> Unit) {
     }
 }
 
+/** Name of the chat that the widget's pencil opens; null while none is picked. */
+internal fun editChatName(s: Storage): String? = s.editChat?.let { url ->
+    ChannelLinks.offer(s.channels, s.knownChannels, s.foundChannels).firstOrNull { it.url == url }?.name ?: "the chat you picked"
+}
+
+/** The widget's pencil. [visits] goes up when the user comes back from picking. */
+@Composable
+fun EditSection(visits: Int) {
+    val context = LocalContext.current
+    val storage = remember { Storage.get(context) }
+    val changed = redraw()
+    var on by remember { mutableStateOf(storage.editButton) }
+    val name = remember(visits) { editChatName(storage) }
+    SwitchRow("Edit button on the widget", on) {
+        on = it
+        storage.editButton = it
+        changed()
+    }
+    Quiet(if (name == null) "It opens the chat in which you change this widget. The first tap asks which one." else "It opens $name.")
+    OutlinedButton(onClick = {
+        context.startActivity(
+            Intent(context, ChannelsActivity::class.java).setAction(ChannelsActivity.ACTION_PICK).putExtra(ChannelsActivity.ONLY_PICK, true)
+        )
+    }) { Text(if (name == null) "Choose the chat" else "Choose another chat") }
+}
+
 /** The widget's lock, which has to be switched on in Android's settings once. [visits] goes up when the user comes back from it. */
 @Composable
 fun LockSection(visits: Int) {
@@ -228,7 +255,7 @@ fun PhoneSection() {
     }
     val bars = remember { AlertBars.isThere(context) }
     var wakes by remember { mutableStateOf(storage.startsAlertBars) }
-    if (ring || bars && wakes) LimitSlider("Red when muted or under 10%, orange below", storage.ringLow) {
+    if (ring || bars && wakes) LimitSlider("Red when muted or below", storage.ringLow) {
         storage.ringLow = it
         changed()
     }
@@ -238,7 +265,7 @@ fun PhoneSection() {
             storage.startsAlertBars = it
             LiveService.sync(context)
         }
-        Quiet("Low is what is orange or red here. Alert Bars must have been opened once and allowed to display over other apps.")
+        Quiet("Low is what is red here. Alert Bars must have been opened once and allowed to display over other apps.")
     }
     Quiet("A tap on the battery opens its settings. A tap on the ring volume sets it to 80% and shows the volume bar.")
 }

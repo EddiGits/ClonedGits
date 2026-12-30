@@ -15,4 +15,7 @@
     <color name="on_accent">#FF1A1A19</color>
     <color name="ring_low">#FFEF6C00</color>
     <color name="tile">#0F000000</color>
+    <!-- A tile that warns; strong enough on a light and on a dark widget. -->
+    <color name="warning">#FFD50F25</color>
+    <color name="on_warning">#FFFFFFFF</color>
 </resources>

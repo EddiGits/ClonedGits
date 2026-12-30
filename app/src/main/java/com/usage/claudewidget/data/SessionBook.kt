@@ -29,8 +29,13 @@ data class SessionBook(
     val hidden: Set<String> = emptySet(),
     /** Address to the name in Claude, for sessions that the user calls something else. */
     val realNames: Map<String, String> = emptyMap(),
+    /** Addresses that have had their place, given by the user or taken from Claude's own groups. */
+    val sorted: Set<String> = emptySet(),
 ) {
     val all: List<ChannelLink> get() = groups.flatMap { it.sessions }
+
+    /** Whether there is any group that the app didn't make by itself. */
+    val hasGroups: Boolean get() = groups.any { it.name !in OWN_GROUPS }
 
     val waitingCount: Int get() = all.count { isWaiting(it.url) }
 
@@ -72,6 +77,19 @@ data class SessionBook(
         return book
     }
 
+    /**
+     * Sorts what isn't in a group yet by [found], the groups in Claude and their addresses. Each
+     * session is sorted once, so what the user moves stays where it is; and a new one follows the
+     * others of its group in Claude, wherever the user has them now.
+     */
+    fun withClaudeGroups(found: List<Pair<String, List<String>>>): SessionBook = found.fold(this) { book, (name, urls) ->
+        val now = urls.filter { it in sorted }.mapNotNull { url -> groupOf(url)?.takeIf { it != ARCHIVED } }
+            .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+        urls.fold(book) { b, url -> if (url in b.sorted || b.groupOf(url) != UNSORTED) b else b.place(url, now ?: name) }
+    }
+
+    private fun groupOf(url: String): String? = groups.firstOrNull { g -> g.sessions.any { it.url == url } }?.name
+
     private fun withRealName(url: String, name: String) = copy(realNames = realNames + (url to name))
 
     /** The name in Claude, when the user calls the session something else. */
@@ -96,6 +114,7 @@ data class SessionBook(
         val rest = copy(
             groups = groups.map { g -> g.copy(sessions = g.sessions.filter { it.url !in urls && it.url !in names }) },
             removed = removed - urls,
+            sorted = sorted + urls.filterNot(::isWaiting),
         )
         val all = lists.fold(rest) { book, g ->
             book.into(g.name) { it + g.sessions }.let { b -> if (g.color == null) b else b.color(g.name, g.color) }
@@ -113,7 +132,7 @@ data class SessionBook(
         return without(url).into(group) { list ->
             val at = list.indexOfFirst { it.url == before }
             if (at < 0) list + link else list.toMutableList().apply { add(at, link) }
-        }.tidy()
+        }.tidy().let { if (isWaiting(url)) it else it.copy(sorted = it.sorted + url) }
     }
 
     fun move(url: String, group: String): SessionBook = place(url, group)
@@ -216,6 +235,7 @@ data class SessionBook(
         .put("pinned", JSONArray(pinned.toList()))
         .put("hidden", JSONArray(hidden.toList()))
         .put("realNames", JSONObject(realNames))
+        .put("sorted", JSONArray(sorted.toList()))
         .put("groups", JSONArray().apply {
             groups.forEach { g ->
                 put(
@@ -275,6 +295,7 @@ data class SessionBook(
                 pinned = o.optJSONArray("pinned").strings(),
                 hidden = o.optJSONArray("hidden").strings(),
                 realNames = o.optJSONObject("realNames")?.let { m -> m.keys().asSequence().associateWith { m.getString(it) } }.orEmpty(),
+                sorted = o.optJSONArray("sorted").strings(),
             )
         } catch (_: Exception) {
             SessionBook()

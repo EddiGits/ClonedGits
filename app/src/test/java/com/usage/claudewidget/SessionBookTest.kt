@@ -67,6 +67,25 @@ class SessionBookTest {
         assertEquals(listOf("Later" to "", "Notes" to "Links"), more.shape())
     }
 
+    @Test fun takesClaudesGroupsOnce() {
+        val found = SessionBook().withFound(listOf(s("A"), s("B"), s("C"), s("D"), s("E")))
+        val claude = listOf("Home" to listOf(s("B").url, s("A").url), "Work" to listOf(s("C").url, s("X").url))
+        val b = found.withClaudeGroups(claude)
+        assertEquals(listOf("Home" to "BA", "Work" to "C", UNSORTED to "DE"), b.shown().map { g -> g.name to g.sessions.joinToString("") { it.name } })
+        assertEquals("a second look changes nothing", b, b.withClaudeGroups(claude))
+        assertEquals(b, SessionBook.fromJson(b.toJson()))
+        // What the user moves stays, also when it is out of all groups.
+        val moved = b.move(s("A").url, "Work").move(s("B").url, UNSORTED)
+        assertEquals(moved, moved.withClaudeGroups(claude))
+        // A session that is new in a group goes where the user has the others of it.
+        val renamed = b.renameGroup("Home", "Family").withClaudeGroups(listOf("Home" to listOf(s("D").url, s("B").url, s("A").url)))
+        assertEquals("BAD", renamed.groups.first { it.name == "Family" }.sessions.joinToString("") { it.name })
+        assertEquals(false, renamed.groups.any { it.name == "Home" })
+        // The user's own groups are left as they are.
+        assertEquals(book, book.withClaudeGroups(listOf("Other" to listOf(s("A").url))))
+        assertEquals(found, found.withClaudeGroups(emptyList()))
+    }
+
     @Test fun aNameWaitsForItsLink() {
         val b = SessionBook().withPasted(SessionBook.parse("# Work\nMail sorter\nTimer").groups)
         assertEquals(2, b.waitingCount)

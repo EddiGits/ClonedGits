@@ -23,13 +23,16 @@ import kotlin.coroutines.resume
 class ClaudeListFinder(private val folder: String, private val idStart: String) {
 
     sealed interface Result {
-        data class Found(val links: List<ChannelLink>) : Result
+        data class Found(val links: List<ChannelLink>, val groups: ClaudeGroups.Found = ClaudeGroups.NONE) : Result
         data object NeedsLogin : Result
         /** [detail] says what the page looked like, without any address or name from it. */
         data class Nothing(val detail: String) : Result
     }
 
     private val page = "${Const.BASE}/$folder"
+
+    /** Only sessions have groups. */
+    private val grouped = folder == "code"
 
     suspend fun find(activity: Activity): Result = withContext(Dispatchers.Main) {
         val density = activity.resources.displayMetrics.density
@@ -56,6 +59,7 @@ class ClaudeListFinder(private val folder: String, private val idStart: String) 
         storage.userAgent?.let { webView.settings.userAgentString = it }
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                if (grouped) view.evaluateJavascript(ClaudeGroups.listen, null)
                 view.evaluateJavascript(listen, null)
             }
         }
@@ -65,23 +69,29 @@ class ClaudeListFinder(private val folder: String, private val idStart: String) 
         var same = 0
         repeat(TRIES) {
             delay(1_000)
-            val page = decode(evaluate(webView, read)) ?: return@repeat
+            val page = decode(evaluate(webView, if (grouped) "${ClaudeGroups.look(storage.orgId)};\n$read" else read)) ?: return@repeat
             if (page.path.startsWith("/login")) return Result.NeedsLogin
             same = if (page.links == last?.links) same + 1 else 0
             last = page
             // The list can arrive in parts, so wait until it stops growing.
-            if (page.links.isNotEmpty() && same >= SETTLED) return Result.Found(page.links)
+            if (page.links.isNotEmpty() && same >= SETTLED && (!page.busy || same >= PATIENT)) return Result.Found(page.links, page.groups)
         }
         val page = last ?: return Result.Nothing("the page didn't load")
-        return if (page.links.isNotEmpty()) Result.Found(page.links)
+        return if (page.links.isNotEmpty()) Result.Found(page.links, page.groups)
         else Result.Nothing("page /${page.path.split('/').getOrElse(1) { "" }}, ${page.anchors} links, ${page.answers} answers read")
     }
 
-    private class Page(val path: String, val anchors: Int, val answers: Int, val links: List<ChannelLink>)
+    private class Page(
+        val path: String, val anchors: Int, val answers: Int, val links: List<ChannelLink>,
+        val busy: Boolean, val groups: ClaudeGroups.Found,
+    )
 
     private fun decode(raw: String): Page? = try {
         val a = JSONArray(raw)
-        Page(a.getString(0), a.getInt(1), a.getInt(2), ChannelLinks.fromPage(a.getJSONArray(3), folder, idStart))
+        Page(
+            a.getString(0), a.getInt(1), a.getInt(2), ChannelLinks.fromPage(a.getJSONArray(3), folder, idStart),
+            a.optBoolean(4), ClaudeGroups.fromPage(a.optJSONArray(5)),
+        )
     } catch (_: Exception) {
         null
     }
@@ -109,7 +119,7 @@ class ClaudeListFinder(private val folder: String, private val idStart: String) 
             return original.apply(this, arguments).then(function (r) {
               try {
                 if ((r.headers.get('content-type') || '').indexOf('json') >= 0) {
-                  r.clone().json().then(function (j) { seen.answers++; walk(j, 0); }, function () {});
+                  r.clone().json().then(function (j) { seen.answers++; walk(j, 0); if (window.__aiGroups) window.__aiGroups.note(j); }, function () {});
                 }
               } catch (e) {}
               return r;
@@ -117,6 +127,8 @@ class ClaudeListFinder(private val folder: String, private val idStart: String) 
           };
         })();
     """.trimIndent()
+
+    private val readGroups get() = ClaudeGroups.read
 
     /** The page's own links in order, then any that only its data mentioned. */
     internal val read = """
@@ -145,13 +157,15 @@ class ClaudeListFinder(private val folder: String, private val idStart: String) 
           Object.keys(seen.names).forEach(function (id) {
             if (!done[id]) out.push([id, seen.names[id]]);
           });
-          return [location.pathname, anchors.length, seen.answers, out];
+          var groups = window.__aiGroups;
+          return [location.pathname, anchors.length, seen.answers, out, !!groups && groups.busy > 0, groups ? $readGroups(out.map(function (e) { return e[0]; })) : null];
         })();
     """.trimIndent()
 
     companion object {
         private const val TRIES = 35
         private const val SETTLED = 4
+        private const val PATIENT = 12
 
         val CHANNELS = ClaudeListFinder("messages", "chan_")
         val SESSIONS = ClaudeListFinder("code", "session_")

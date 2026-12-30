@@ -15,4 +15,6 @@
     <color name="on_accent">#FF1A1A19</color>
     <color name="ring_low">#FFFF9A3D</color>
     <color name="tile">#14FFFFFF</color>
+    <color name="warning">#FFE0162B</color>
+    <color name="on_warning">#FFFFFFFF</color>
 </resources>
