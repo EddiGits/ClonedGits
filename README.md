@@ -98,6 +98,18 @@ Tick the channels you want. Drag one by its handle to change the order; the arro
 - The search bar opens Nova Launcher's search. Nova documents no address for it, so the first tap opens Nova's own list of shortcuts, and **App search** is picked there once.
 - Figures that are too old say when they are from, in amber.
 
+## ⏰ Reminders
+
+An event in a calendar on the phone comes up as a pop-up at its start, over any app and over the lock screen, when its description contains `[eddi-reminder]`. The title is what it reminds of; the rest of the description shows below it. So whatever can write to your calendar can remind you, and the reminder is moved or deleted there. **Done** ends it, and it can come again in 10 minutes or an hour. Without an answer it comes twice more, ten minutes apart, and then whenever the phone is unlocked, for a day.
+
+Only events of your own calendars count; an invitation from someone else is ignored. The calendar is read, never changed, and nothing of it leaves the phone. Android asks once for the calendar and once for **Display over other apps**, both under **Reminders** in the app. A new event is heard as soon as the phone's calendar sync brings it, which is mostly quick but not promised, so one for the next few minutes can come late.
+
+## 💬 Pop-ups from Claude
+
+Any of your Claude sessions can show a pop-up on the phone: done, waiting for you, or needs your answer, with a button that opens the chat. It goes through a sender of your own, a small Cloudflare Worker in [`popup-sender/`](popup-sender/), which Claude uses as a connector. How to set it up is in that folder.
+
+The phone makes the key. The text is encrypted for the phone before it goes to Firebase, and the sender keeps and logs none of it. A message that wasn't made with your key opens nothing.
+
 ## 🗂 Claude Code sessions
 
 The menu button opens a pop-up over the home screen with your Claude Code sessions in groups of your own. Tap one to open it, tap a group to open or close it. The search looks through sessions, by your name for them and by their name in Claude, and through channels.

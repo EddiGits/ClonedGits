@@ -37,8 +37,13 @@ import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.provideContent
 import androidx.test.core.app.ApplicationProvider
 import com.usage.claudewidget.alert.EndsSoon
+import com.usage.claudewidget.alert.MessageTheme
+import com.usage.claudewidget.alert.Messages
+import com.usage.claudewidget.alert.Reminder
+import com.usage.claudewidget.alert.Senders
 import com.usage.claudewidget.data.ChannelLink
 import com.usage.claudewidget.data.ChannelLinks
+import com.usage.claudewidget.data.SessionBook
 import com.usage.claudewidget.services.Services
 import com.usage.claudewidget.lock.LockQuestion
 import com.usage.claudewidget.ui.AppRows
@@ -325,7 +330,26 @@ class WidgetPreviewTest {
         popUp("edit-pop-up") {
             ChannelList(channels, emptyMap(), onOpen = {}, onEdit = {}, close = {}, title = "Edit button", line = "In which chat do you change this widget? The pencil opens it from now on.")
         }
+        val messages = listOf(
+            Reminder("a", "Dinner for four or for six?", "The shopping list depends on it.", 4L, Reminder.Kind.QUESTION, from = "Recipe ideas"),
+            Reminder("b", "Call the plumber about the kitchen tap", "Ask for the price first.", 3L),
+            Reminder("c", "Waiting for your okay to delete 12 copies", null, 2L, Reminder.Kind.WAITING, from = "Photo sorter"),
+            Reminder("d", "The new version is ready", "All 48 tests passed.", 1L, Reminder.Kind.DONE, channels[1].url),
+        )
+        val senders = Senders(channels, mapOf(channels[1].url to "\uD83C\uDF31"), SessionBook())
+        messages.forEach { drawMessages("message-${it.kind.name.lowercase()}", listOf(it), senders, dark = true) }
+        drawMessages("message-light", messages.take(1), senders, dark = false)
+        drawMessages("messages", messages, senders, dark = true)
+        drawMessages("messages-light", messages, senders, dark = false)
         popUp("lock-pop-up") { LockQuestion(onAllow = {}, onAppInfo = {}, close = {}) }
+    }
+
+    private fun drawMessages(name: String, messages: List<Reminder>, senders: Senders, dark: Boolean) = popUp(name) {
+        MessageTheme(dark) {
+            Surface(Modifier.fillMaxSize()) {
+                Messages(messages, senders, time = { "10:30 am" }, onDone = {}, onOpen = {}, onSnooze = { _, _ -> }, onClear = {}, close = {})
+            }
+        }
     }
 
     private fun popUp(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {

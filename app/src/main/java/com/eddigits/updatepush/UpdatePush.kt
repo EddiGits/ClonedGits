@@ -50,7 +50,12 @@ abstract class UpdatePushService : FirebaseMessagingService() {
     /** This phone has a new address, or its first: call [UpdatePush.listen] again. */
     protected abstract fun onAddressChanged()
 
-    override fun onMessageReceived(message: RemoteMessage) = onUpdateAnnounced()
+    /** For an app that gets messages of another kind too: true for one that isn't about an update. */
+    protected open fun onOther(data: Map<String, String>): Boolean = false
+
+    override fun onMessageReceived(message: RemoteMessage) {
+        if (!onOther(message.data)) onUpdateAnnounced()
+    }
 
     /** Google dropped messages that waited too long; one of them may have been an update. */
     override fun onDeletedMessages() = onUpdateAnnounced()

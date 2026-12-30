@@ -3,8 +3,10 @@ package com.usage.claudewidget.services
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -21,6 +23,13 @@ internal object Http {
     suspend fun get(url: String, headers: Map<String, String>): Reply = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(url).header("Accept", "application/json")
         headers.forEach { (k, v) -> req.header(k, v) }
+        client.newCall(req.build()).execute().use { Reply(it.code, it.body?.string().orEmpty()) }
+    }
+
+    /** With a [key] of the user's, if any, and a [json] body, if any. */
+    suspend fun send(method: String, url: String, key: String?, json: String?): Reply = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(url).method(method, json?.toRequestBody("application/json".toMediaType()))
+        if (key != null) req.header("Authorization", "Bearer $key")
         client.newCall(req.build()).execute().use { Reply(it.code, it.body?.string().orEmpty()) }
     }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.usage.claudewidget.alert.EndAlerts
+import com.usage.claudewidget.alert.Reminders
 import com.usage.claudewidget.data.FetchResult
 import com.usage.claudewidget.data.UsageRepository
 import com.usage.claudewidget.services.Services
@@ -20,6 +21,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) :
     override suspend fun doWork(): Result {
         // In case Android ended it, or refused to start it earlier.
         LiveService.sync(applicationContext)
+        Reminders.check(applicationContext)
         // Claude and a new version of the app first; the others may take longer.
         val asked = inputData.getBoolean(ASKED, false) && runAttemptCount == 0
         val result = coroutineScope {

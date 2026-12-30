@@ -9,6 +9,10 @@ private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.19" to listOf(
+        "Your reminders pop up over any app and over the lock screen, with Done and Snooze. Allow the calendar once, under Reminders",
+        "Your Claude sessions can show a pop-up here when they are done, wait on you or need an answer, through your own sender",
+    ),
     "1.18" to listOf(
         "The battery and the ring volume turn all red when they are low, and the ring volume also on vibrate or silent",
         "The search bar, the settings and the lock are on a last row of their own",

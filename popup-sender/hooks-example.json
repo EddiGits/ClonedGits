@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "Notification": [
+      {
+        "matcher": "permission_prompt|elicitation_dialog|agent_needs_input",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "claude.ai Eddi Station",
+            "tool": "show_popup",
+            "input": { "from": "${cwd}", "title": "Needs you", "text": "${message}", "kind": "waiting" }
+          }
+        ]
+      },
+      {
+        "matcher": "idle_prompt|agent_completed",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "claude.ai Eddi Station",
+            "tool": "show_popup",
+            "input": { "from": "${cwd}", "title": "Finished", "text": "${message}", "kind": "done" }
+          }
+        ]
+      }
+    ]
+  }
+}

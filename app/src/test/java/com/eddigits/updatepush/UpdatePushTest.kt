@@ -23,6 +23,7 @@ class UpdatePushTest {
         var addresses = 0
         override fun onUpdateAnnounced() { announced++ }
         override fun onAddressChanged() { addresses++ }
+        override fun onOther(data: Map<String, String>) = "popup" in data
     }
 
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -46,6 +47,11 @@ class UpdatePushTest {
         service.handleIntent(message("titled").putExtra("gcm.n.e", "1").putExtra("gcm.n.title", "New version"))
         assertEquals(1, service.announced)
         assertEquals(0, context.getSystemService(NotificationManager::class.java).activeNotifications.size)
+    }
+
+    @Test fun aMessageOfAnotherKindAnnouncesNothing() {
+        service.handleIntent(message("other").putExtra("popup", "hidden"))
+        assertEquals(0, service.announced)
     }
 
     @Test fun aNewAddressSignsUpAgain() {

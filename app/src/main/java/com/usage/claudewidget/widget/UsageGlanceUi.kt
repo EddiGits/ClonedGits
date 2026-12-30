@@ -458,6 +458,8 @@ private fun PhoneTile(
         Column(modifier = GlanceModifier.padding(start = 9.dp)) {
             Text(
                 figure,
+                // As high as the bigger figure beside it, so that two red tiles are level.
+                modifier = GlanceModifier.padding(vertical = if (warns && word) 3.3.dp else 0.dp),
                 style = TextStyle(
                     color = if (warns) ColorProvider(R.color.on_warning) else strong, fontWeight = FontWeight.Bold,
                     fontSize = if (warns) (if (word) 18.sp else 23.sp) else if (word) 15.sp else 19.sp,

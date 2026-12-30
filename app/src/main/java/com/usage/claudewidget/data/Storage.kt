@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.usage.claudewidget.alert.ReminderMark
 import com.usage.claudewidget.services.ServiceSnapshot
 import com.usage.claudewidget.widget.Battery
 import com.usage.claudewidget.widget.DayMarks
@@ -144,6 +145,39 @@ class Storage private constructor(
     var startsAlertBars: Boolean
         get() = snapshot.getBoolean("alert_bars", true)
         set(v) = snapshot.edit().putBoolean("alert_bars", v).apply()
+
+    /** This phone's key for pop-ups from Claude, made here; null while it isn't connected. */
+    var popupKey: String?
+        get() = secure.getString("popup_key", null)
+        set(v) = secure.edit().putString("popup_key", v).apply()
+
+    /** The address of the user's own sender of them. */
+    var popupSender: String?
+        get() = secure.getString("popup_sender", null)
+        set(v) = secure.edit().putString("popup_sender", v).apply()
+
+    /** Pop-ups for the reminders in the phone's calendar. */
+    var reminders: Boolean
+        get() = snapshot.getBoolean("reminders", true)
+        set(v) = snapshot.edit().putBoolean("reminders", v).apply()
+
+    /** When they were switched on; none from before comes up. */
+    var remindersSince: Long
+        get() = snapshot.getLong("reminders_since", 0L)
+        set(v) = snapshot.edit().putLong("reminders_since", v).apply()
+
+    /** What became of each reminder, by its key; the calendar itself is never changed. */
+    var reminderMarks: Map<String, ReminderMark>
+        get() = try {
+            val o = JSONObject(snapshot.getString("reminder_marks", null) ?: "{}")
+            o.keys().asSequence().associateWith { key -> o.getJSONArray(key).let { ReminderMark(it.getLong(0), it.getInt(1)) } }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+        set(v) = snapshot.edit().putString(
+            "reminder_marks",
+            JSONObject().apply { v.forEach { (key, m) -> put(key, JSONArray().put(m.until).put(m.shown)) } }.toString(),
+        ).apply()
 
     /** The end that each service's last alert was about. */
     var alertedEnds: Map<String, Long>

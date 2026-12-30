@@ -96,6 +96,8 @@ private const val SEARCH = "search"
 private const val LOCK = "lock"
 private const val EDIT = "edit"
 private const val ALERTS = "alerts"
+private const val REMINDERS = "reminders"
+private const val POPUPS = "popups"
 private const val REFRESH = "refresh"
 private const val CHANGES = "changes"
 
@@ -131,6 +133,8 @@ private fun SetupScreen(addChannels: Boolean, visits: Int) {
                     SEARCH -> SearchSection()
                     EDIT -> EditSection(visits)
                     LOCK -> LockSection(visits)
+                    REMINDERS -> ReminderSection(visits)
+                    POPUPS -> PopupSection(visits)
                     ALERTS -> AlertSection(visits)
                     REFRESH -> RefreshSection(onChanged = { version++ })
                     CHANGES -> ChangeLog()
@@ -229,6 +233,8 @@ private fun groups(context: Context, s: Storage, channelsFirst: Boolean): List<S
         SectionGroup(
             "More",
             listOf(
+                reminderSummary(context, s).let { (line, waits) -> SectionInfo(REMINDERS, "Reminders", line, R.drawable.ic_bell, color(R.color.accent), waits) },
+                popupSummary(context).let { (line, waits) -> SectionInfo(POPUPS, "Pop-ups from Claude", line, R.drawable.ic_chat, color(R.color.accent), waits) },
                 SectionInfo(
                     ALERTS, "Alerts",
                     if (!s.endAlerts) "Off" else if (alertsWait) "Android wants your okay" else "When credit is left and ends soon",

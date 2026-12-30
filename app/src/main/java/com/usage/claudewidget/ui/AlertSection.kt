@@ -34,16 +34,22 @@ fun AlertSection(visits: Int) {
     val context = LocalContext.current
     val storage = remember { Storage.get(context) }
     var on by remember { mutableStateOf(storage.endAlerts) }
-    val popUps = remember(visits) { Settings.canDrawOverlays(context) }
-    var notifies by remember(visits) { mutableStateOf(EndAlerts.canNotify(context)) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifies = it }
-
     SwitchRow("Pop-up when credit is left and ends soon", on) {
         on = it
         storage.endAlerts = it
         LiveService.sync(context)
     }
-    if (on && !popUps) {
+    if (on) PopUpQuestion(visits)
+}
+
+/** What Android wants allowed before a pop-up can come up by itself; nothing once it is. */
+@Composable
+internal fun PopUpQuestion(visits: Int) {
+    val context = LocalContext.current
+    val popUps = remember(visits) { Settings.canDrawOverlays(context) }
+    var notifies by remember(visits) { mutableStateOf(EndAlerts.canNotify(context)) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifies = it }
+    if (!popUps) {
         val name = context.getString(R.string.app_name)
         Text(
             "Android wants your okay once: allow $name to display over other apps. If the switch is " +

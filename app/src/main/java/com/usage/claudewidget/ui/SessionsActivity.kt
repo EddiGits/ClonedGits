@@ -185,13 +185,13 @@ private fun Sessions(shared: String?, onSharedDone: () -> Unit, close: () -> Uni
             context.getSystemService(ClipboardManager::class.java)?.primaryClip
                 ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.take(MAX_TEXT)
         },
-        onOpen = { url -> open(context, url); close() },
+        onOpen = { url -> openInClaude(context, url); close() },
         close = close,
     )
 }
 
 /** In the Claude app where it takes the address, or else in the browser. */
-private fun open(context: Context, url: String) {
+internal fun openInClaude(context: Context, url: String) {
     val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val tries = listOf(Intent(view).setPackage("com.anthropic.claude"), view)
     if (tries.none { runCatching { context.startActivity(it) }.isSuccess }) {

@@ -1,0 +1,10 @@
+{
+  "name": "eddi-station",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "STATION", "class_name": "Station" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Station"] }]
+}
