@@ -92,6 +92,7 @@ private fun Reminder.Kind.color(): Color {
         Reminder.Kind.WAITING -> if (dark) Color(0xFFFFBE55) else Color(0xFF955800)
         Reminder.Kind.QUESTION -> if (dark) Color(0xFFF08F70) else Color(0xFFB0442A)
         Reminder.Kind.REMINDER -> if (dark) Color(0xFFA5B4FF) else Color(0xFF4052C4)
+        Reminder.Kind.NOTE -> if (dark) Color(0xFF6FC9F2) else Color(0xFF1B6489)
     }
 }
 
@@ -260,6 +261,7 @@ private fun Face(r: Reminder, senders: Senders, size: Dp, behind: Color) {
                 Reminder.Kind.DONE -> R.drawable.ic_check
                 Reminder.Kind.WAITING -> R.drawable.ic_hourglass
                 Reminder.Kind.REMINDER -> R.drawable.ic_bell
+                Reminder.Kind.NOTE -> R.drawable.ic_note
                 Reminder.Kind.QUESTION -> null
             }
             if (drawing != null) Icon(painterResource(drawing), null, Modifier.size(mark * 0.66f), tint = tint)

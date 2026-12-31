@@ -6,6 +6,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.usage.claudewidget.alert.ReminderMark
 import com.usage.claudewidget.services.ServiceSnapshot
+import com.usage.claudewidget.todo.ListDuty
 import com.usage.claudewidget.todo.Todo
 import com.usage.claudewidget.todo.TodoChange
 import com.usage.claudewidget.todo.TodoList
@@ -185,6 +186,11 @@ class Storage private constructor(
     var calendarAccount: String
         get() = snapshot.getString("calendar_account", null).orEmpty()
         set(v) = snapshot.edit().putString("calendar_account", v).apply()
+
+    /** Whether this app or EddiDo brings up what is on the to-do list. */
+    var listDuty: ListDuty
+        get() = ListDuty(snapshot.getBoolean("list_rings_in_eddido", false), snapshot.getLong("list_since", 0L))
+        set(v) = snapshot.edit().putBoolean("list_rings_in_eddido", v.theirs).putLong("list_since", v.since).apply()
 
     /** When they were switched on; none from before comes up. */
     var remindersSince: Long

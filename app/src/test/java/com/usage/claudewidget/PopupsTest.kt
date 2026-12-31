@@ -22,6 +22,13 @@ class PopupsTest {
         )
     }
 
+    @Test fun eachKindHasItsWord() {
+        assertEquals(
+            listOf("Done", "Waiting for you", "Needs your answer", "Note", "Note"),
+            listOf("done", "waiting", "question", "note", "something new").map { Popups.kind(it).label },
+        )
+    }
+
     @Test fun aMessageFromAnyoneElseOpensNothing() {
         assertNull(Popups.read(PopupKey.make(), hidden))
         assertNull(Popups.read(key, hidden.replaceRange(40, 41, if (hidden[40] == 'A') "B" else "A")))

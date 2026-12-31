@@ -97,15 +97,18 @@ object Popups {
         val at = o.getLong("at")
         Reminder(
             "note $at", o.getString("title"), o.optString("text").ifBlank { null }, at,
-            when (o.optString("kind")) {
-                "waiting" -> Reminder.Kind.WAITING
-                "question" -> Reminder.Kind.QUESTION
-                else -> Reminder.Kind.DONE
-            },
+            kind(o.optString("kind")),
             o.optString("link").takeIf { it.startsWith("https://claude.ai/") },
             o.optString("from").ifBlank { null },
         )
     }.getOrNull()
+
+    internal fun kind(name: String): Reminder.Kind = when (name) {
+        "done" -> Reminder.Kind.DONE
+        "waiting" -> Reminder.Kind.WAITING
+        "question" -> Reminder.Kind.QUESTION
+        else -> Reminder.Kind.NOTE
+    }
 
     /** "example.workers.dev/" becomes "https://example.workers.dev". */
     internal fun homeOf(address: String): String? {

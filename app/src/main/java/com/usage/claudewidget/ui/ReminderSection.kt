@@ -82,6 +82,7 @@ fun ReminderSection(visits: Int) {
         changed()
     }
     Quiet("Events in your calendar with ${CalendarReminders.WORD} in their description come up at their time, with Done and Snooze, and so does what is on your to-do list with a time. Others are left alone.")
+    if (storage.listDuty.theirs) Quiet("EddiDo is connected to the same list, so it brings up what is on it. Your calendar's reminders still come up here.")
     if (on && !mayRead) {
         Text("Android wants your okay once, to read the calendar on this phone.", style = MaterialTheme.typography.bodyMedium)
         Button(onClick = { ask.launch(Manifest.permission.READ_CALENDAR) }) { Text("Allow the calendar") }

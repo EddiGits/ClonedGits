@@ -115,6 +115,8 @@ The green list button on the widget opens it, below the coming reminders. Add so
 
 With your own sender (below) connected, Claude can read and change the same list from any session or chat, when you ask it to. The sender then keeps a copy, sealed with a key that only the phone and Claude hold; disconnecting deletes that copy, and the phone keeps its own.
 
+The owner's to-do app EddiDo can share that list. This app then asks it before it brings up an item, so that only one of the two does, and gives it the sender's address and code when it asks. Both only answer an app signed with the same key.
+
 ## 💬 Pop-ups from Claude
 
 Any of your Claude sessions can show a pop-up on the phone: done, waiting for you, or needs your answer, with a button that opens the chat. It goes through a sender of your own, a small Cloudflare Worker in [`popup-sender/`](popup-sender/), which Claude uses as a connector. How to set it up is in that folder.

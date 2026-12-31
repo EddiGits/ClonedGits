@@ -12,6 +12,7 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import com.usage.claudewidget.R
 import com.usage.claudewidget.data.Storage
+import com.usage.claudewidget.todo.EddiDo
 import com.usage.claudewidget.todo.Todos
 import com.usage.claudewidget.widget.LiveService
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +32,7 @@ data class Reminder(
     val from: String? = null,
 ) {
     /** The others than a reminder come from Claude, through [Popups]. */
-    enum class Kind(val label: String) { REMINDER("Reminder"), DONE("Done"), WAITING("Waiting for you"), QUESTION("Needs your answer") }
+    enum class Kind(val label: String) { REMINDER("Reminder"), DONE("Done"), WAITING("Waiting for you"), QUESTION("Needs your answer"), NOTE("Note") }
 }
 
 /** What became of a reminder that came up: when it comes again, and how often it came without an answer. */
@@ -80,9 +81,14 @@ object Reminders {
         val app = context.applicationContext
         val now = System.currentTimeMillis()
         val all = if (!isOn(app)) emptyList() else (if (source.isReady(app)) source.read(app, now) else emptyList()) + Todos.reminders(app)
-        val marks = Storage.get(app).reminderMarks
+        val s = Storage.get(app)
+        val marks = s.reminderMarks
+        // Also for the items that EddiDo brings up: at their time it's asked again, as it may be gone by then.
         setAlarm(app, next(all, marks, now))
-        val due = due(all, marks, now, since(app, now), unlocked)
+        val before = s.listDuty
+        val duty = before.next(Todos.isShared(app) && EddiDo.rings(app), now)
+        if (duty != before) s.listDuty = duty
+        val due = duty.ours(due(all, marks, now, since(app, now), unlocked), before, marks)
         if (due.isEmpty()) return
         when {
             // The pop-up marks what it shows, so one that Android held back comes again.

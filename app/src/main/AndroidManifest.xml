@@ -38,6 +38,8 @@
         <!-- Another app of the same owner, started when the ring volume is low. -->
         <package android:name="com.eddigits.lowbattery" />
         <package android:name="tech.butterfly.app" />
+        <!-- The owner's to-do app, which has the same list. -->
+        <package android:name="com.edwin.eddido" />
         <!-- For its search, behind the widget's search button. -->
         <package android:name="com.teslacoilsw.launcher" />
         <!-- What fetches Google's calendars on some phones; Android drops a wish to fetch now from an app that can't see it. -->
@@ -237,5 +239,11 @@
                 android:resource="@xml/usage_widget_info" />
         </receiver>
 
+
+        <!-- Gives EddiDo the sender's address and code; it answers only an app of the same owner. -->
+        <provider
+            android:name=".todo.LinkProvider"
+            android:authorities="com.usage.claudewidget.link"
+            android:exported="true" />
     </application>
 </manifest>

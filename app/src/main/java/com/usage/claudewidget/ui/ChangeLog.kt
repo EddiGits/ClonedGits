@@ -9,6 +9,11 @@ private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.25" to listOf(
+        "Works with EddiDo: with both apps on the same list, only EddiDo brings up its items, so nothing comes twice",
+        "EddiDo can take over the connection to your sender from here, with nothing to type",
+        "A note sent to your phone is called a note",
+    ),
     "1.24" to listOf("A new app icon, a glowing ring like the widget's own, also in one color for Android's themed icons"),
     "1.23" to listOf(
         "Reminders in the settings name each reminder found in your calendar with its time, and say how the phone's own calendar sync stands",
