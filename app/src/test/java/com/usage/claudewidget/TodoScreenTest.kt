@@ -22,6 +22,8 @@ import com.usage.claudewidget.ui.TodoScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,11 +49,12 @@ class TodoScreenTest {
     )
     private var reminders by mutableStateOf(emptyList<Reminders.Coming>())
     private var undone: String? = null
+    private val screen = Robolectric.buildActivity(ComponentActivity::class.java)
     private lateinit var activity: ComponentActivity
     private lateinit var view: View
 
     @Before fun show() {
-        activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity = screen.setup().get()
         draw(dark = true)
         view = activity.findViewById(android.R.id.content)
     }
@@ -72,7 +75,24 @@ class TodoScreenTest {
         settle()
     }
 
-    private fun settle() = ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS)
+    /** On the phone's clock and on the real one together, as in SessionsScreenTest. */
+    private fun settle(ms: Long = 200) {
+        val until = System.nanoTime() + ms * 1_000_000
+        do {
+            Thread.sleep(10)
+            ShadowLooper.idleMainLooper(10, TimeUnit.MILLISECONDS)
+        } while (System.nanoTime() < until)
+    }
+
+    /**
+     * A screen that is left open with something still moving, like the spot under a finger, takes its
+     * next frame along when the test ends. Compose waits for that one and draws nothing new in the
+     * tests after it, so each one closes its screen.
+     */
+    @After fun close() {
+        screen.pause().stop().destroy()
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+    }
 
     private var downAt = 0L
     private fun touch(action: Int, x: Int, y: Int) {
@@ -104,8 +124,9 @@ class TodoScreenTest {
     /** The calendar's reminders are on top, and a tick answers one. */
     @Test fun remindersAreAboveTheList() {
         fun coming(name: String, at: Long) = Reminders.Coming(Reminder("$name $at", name, null, at), at)
+        val before = picture("to-do")
         reminders = listOf(coming("Water the plants", now + 60_000L), coming("Pay the piano teacher", now + 120_000L))
-        picture("reminders-and-to-do")
+        assertFalse("the reminders are on the screen", before.sameAs(picture("reminders-and-to-do")))
         touch(MotionEvent.ACTION_DOWN, 40, 134)
         touch(MotionEvent.ACTION_UP, 40, 134)
         assertEquals(listOf("Pay the piano teacher"), reminders.map { it.reminder.title })
@@ -131,7 +152,11 @@ class TodoScreenTest {
         val before = picture("to-do")
         touch(MotionEvent.ACTION_DOWN, 150, 104)
         touch(MotionEvent.ACTION_UP, 150, 104)
-        assertFalse("the sheet covers the list", before.sameAs(picture("to-do-edit")))
+        val after = picture("to-do-edit")
+        // Far from the finger, which leaves a mark of its own.
+        val dp = activity.resources.displayMetrics.density
+        fun light(b: Bitmap) = b.getPixel((200 * dp).toInt(), (20 * dp).toInt()).let { android.graphics.Color.red(it) + android.graphics.Color.green(it) + android.graphics.Color.blue(it) }
+        assertTrue("the sheet darkens the list: ${light(before)}, ${light(after)}", light(after) < light(before) * 0.7f)
         assertEquals(4, items.size)
     }
 }
