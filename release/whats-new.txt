@@ -1,3 +1,2 @@
-1.23
-Choose your reminders' account, and its calendar is fetched first
-Reminders in the settings names each one it finds, with its time
+1.24
+A new app icon: a glowing ring

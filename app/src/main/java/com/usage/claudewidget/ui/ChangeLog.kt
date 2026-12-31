@@ -9,6 +9,7 @@ private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.24" to listOf("A new app icon, a glowing ring like the widget's own, also in one color for Android's themed icons"),
     "1.23" to listOf(
         "Reminders in the settings name each reminder found in your calendar with its time, and say how the phone's own calendar sync stands",
         "Choose the account of your reminders once, and Look now fetches that calendar first",

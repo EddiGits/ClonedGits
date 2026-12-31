@@ -145,7 +145,7 @@ class LiveService : Service() {
     }
 
     private fun notification() = NotificationCompat.Builder(this, CHANNEL)
-        .setSmallIcon(R.drawable.ic_usage)
+        .setSmallIcon(R.drawable.ic_station)
         .setContentTitle("Live battery and volume on the widget")
         .setPriority(NotificationCompat.PRIORITY_MIN)
         .setOngoing(true)

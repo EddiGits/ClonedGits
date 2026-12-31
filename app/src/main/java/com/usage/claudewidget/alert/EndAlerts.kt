@@ -128,7 +128,7 @@ object EndAlerts {
         manager.notify(
             2,
             NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_usage)
+                .setSmallIcon(R.drawable.ic_station)
                 .setContentTitle("Ends soon")
                 .setContentText(lines.joinToString("; "))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
