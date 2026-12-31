@@ -49,6 +49,8 @@ class TodoScreenTest {
     )
     private var reminders by mutableStateOf(emptyList<Reminders.Coming>())
     private var undone: String? = null
+    private var trouble by mutableStateOf<String?>(null)
+    private var askedWhy = false
     private val screen = Robolectric.buildActivity(ComponentActivity::class.java)
     private lateinit var activity: ComponentActivity
     private lateinit var view: View
@@ -67,7 +69,7 @@ class TodoScreenTest {
                         items, shared = true, onChange = { items = TodoList.apply(items, it) }, whenIs = { if (it > now) "Today, 6:00 pm" else "Yesterday, 9:00 am" },
                         pickTime = { _, _ -> }, close = {}, now = { now },
                         reminders = reminders, onReminderDone = { done -> reminders = reminders.filter { it.reminder != done } },
-                        onReminderUndone = { undone = it.title },
+                        onReminderUndone = { undone = it.title }, trouble = trouble, onTrouble = { askedWhy = true },
                     )
                 }
             }
@@ -133,6 +135,14 @@ class TodoScreenTest {
         picture("reminder-done")
         assertNull(undone)
         assertEquals("the list is left alone", 1, items.count { it.done != null })
+    }
+
+    @Test fun saysWhenTheCalendarCantBeRead() {
+        trouble = "Your calendar couldn't be read, so its reminders are missing here. Tap to see why"
+        picture("to-do-trouble")
+        touch(MotionEvent.ACTION_DOWN, 180, 110)
+        touch(MotionEvent.ACTION_UP, 180, 110)
+        assertTrue(askedWhy)
     }
 
     @Test fun aLightPhoneHasALightList() {

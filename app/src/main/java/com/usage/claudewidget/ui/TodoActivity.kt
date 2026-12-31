@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.usage.claudewidget.alert.CalendarReminders
+import com.usage.claudewidget.alert.CalendarWords
 import com.usage.claudewidget.alert.Reminders
 import com.usage.claudewidget.data.Storage
 import com.usage.claudewidget.todo.TodoList
@@ -49,11 +50,21 @@ import java.util.Calendar
 class TodoActivity : ComponentActivity() {
     private var reminders by mutableStateOf(emptyList<Reminders.Coming>())
     private var mayRead by mutableStateOf(true)
+    /** Why the calendar's reminders are missing, in a line. */
+    private var trouble by mutableStateOf<String?>(null)
 
     private suspend fun look() {
         val storage = Storage.get(this)
         mayRead = !storage.reminders || CalendarReminders.isReady(this)
-        reminders = if (!storage.reminders) emptyList() else withContext(Dispatchers.IO) { Reminders.coming(applicationContext) }
+        if (!storage.reminders || !mayRead) {
+            reminders = emptyList()
+            trouble = null
+            return
+        }
+        val now = System.currentTimeMillis()
+        val look = withContext(Dispatchers.IO) { CalendarReminders.look(applicationContext, now, Reminders.LIST_DAYS) }
+        reminders = Reminders.coming(look.reminders, storage.reminderMarks, now)
+        trouble = CalendarWords.trouble(look)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,6 +123,13 @@ class TodoActivity : ComponentActivity() {
                                 if (event == null || runCatching { startActivity(event) }.isFailure) {
                                     Toast.makeText(this@TodoActivity, "No calendar app here can open this.", Toast.LENGTH_LONG).show()
                                 }
+                            },
+                            trouble = trouble,
+                            onTrouble = {
+                                startActivity(
+                                    Intent(this@TodoActivity, MainActivity::class.java).setAction(MainActivity.ACTION_REMINDERS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                                finish()
                             },
                             onAllowCalendar = if (mayRead) null else ({ ask.launch(Manifest.permission.READ_CALENDAR) }),
                         )

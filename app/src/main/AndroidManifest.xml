@@ -23,6 +23,8 @@
 
     <!-- For the reminders: they are in the phone's calendar, which is only read, or on the to-do list, and come up on time. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- To say so when the phone's automatic sync is off and new events can't come. -->
+    <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.VIBRATE" />

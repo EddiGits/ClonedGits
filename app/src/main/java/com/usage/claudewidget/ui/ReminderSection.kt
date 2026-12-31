@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.PowerManager
 import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.usage.claudewidget.alert.CalendarReminders
+import com.usage.claudewidget.alert.CalendarWords
 import com.usage.claudewidget.alert.ReminderActivity
 import com.usage.claudewidget.alert.Reminders
 import com.usage.claudewidget.data.Storage
@@ -85,6 +87,8 @@ fun ReminderSection(visits: Int) {
     }
     if (on) PopUpQuestion(visits)
     if (status.isNotEmpty()) Quiet(status)
+    val google = remember { context.packageManager.getLaunchIntentForPackage(GOOGLE_CALENDAR) }
+    if (on && mayRead && google != null) OutlinedButton(onClick = { runCatching { context.startActivity(google) } }) { Text("Open Google Calendar") }
     if (on) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(onClick = { context.startActivity(ReminderActivity.intent(context, listOf(ReminderActivity.sample()))) }) { Text("Try it") }
         if (mayRead) OutlinedButton(onClick = {
@@ -100,11 +104,15 @@ fun ReminderSection(visits: Int) {
 
 private fun describe(context: Context): String {
     val now = System.currentTimeMillis()
-    val coming = CalendarReminders.read(context, now).filter { it.at > now }.sortedBy { it.at }
+    val look = CalendarReminders.look(context, now, Reminders.LIST_DAYS)
+    val coming = look.reminders.filter { it.at > now }.sortedBy { it.at }
     val next = coming.firstOrNull()?.let {
         val time = DateUtils.formatDateTime(context, it.at, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY)
-        "Next: ${it.title}, $time." + if (coming.size > 1) " ${coming.size - 1} more this week." else ""
-    } ?: "No reminder in the coming week."
-    val accounts = CalendarReminders.accounts(context)
-    return "$next\n" + if (accounts.isEmpty()) "No calendar is synced on this phone." else "Calendars on this phone: ${accounts.joinToString(", ")}."
+        "Next: ${it.title}, $time." + if (coming.size > 1) " ${coming.size - 1} more after it." else ""
+    } ?: "No reminder from your calendar."
+    val savesBattery = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+    val report = CalendarWords.report(look, CalendarReminders.calendars(context), Reminders.LIST_DAYS, CalendarReminders.syncsByItself(), savesBattery)
+    return (listOf(next) + report).joinToString("\n")
 }
+
+private const val GOOGLE_CALENDAR = "com.google.android.calendar"

@@ -76,7 +76,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             BlackTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    SetupScreen(addChannels = intent?.action == ACTION_CHANNELS, visits)
+                    SetupScreen(
+                        first = when (intent?.action) {
+                            ACTION_CHANNELS -> CHANNELS
+                            ACTION_REMINDERS -> REMINDERS
+                            else -> null
+                        },
+                        visits,
+                    )
                 }
             }
         }
@@ -85,6 +92,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Opens the app with the channels at the top, for the channels pop-up. */
         const val ACTION_CHANNELS = "com.usage.claudewidget.CHANNELS"
+        /** The same with the reminders, for the to-do pop-up. */
+        const val ACTION_REMINDERS = "com.usage.claudewidget.REMINDERS"
     }
 }
 
@@ -104,17 +113,18 @@ private const val POPUPS = "popups"
 private const val REFRESH = "refresh"
 private const val CHANGES = "changes"
 
+/** [first] is a section that opens at the top. */
 @Composable
-private fun SetupScreen(addChannels: Boolean, visits: Int) {
+private fun SetupScreen(first: String?, visits: Int) {
     val context = LocalContext.current
     val storage = remember { Storage.get(context) }
     // Bumped after every fetch or change, so that what is stored is read again.
     var version by remember { mutableIntStateOf(0) }
     // Survives a turn of the phone and a visit to a sign-in page; a fresh start has all closed.
-    var opened by rememberSaveable { mutableStateOf(if (addChannels) CHANNELS else "") }
+    var opened by rememberSaveable { mutableStateOf(first.orEmpty()) }
     val open = opened.split(',').filter { it.isNotEmpty() }.toSet()
     val work = rememberCoroutineScope()
-    val groups = remember(version, visits, opened) { groups(context, storage, addChannels) }
+    val groups = remember(version, visits, opened) { groups(context, storage, first) }
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -130,7 +140,7 @@ private fun SetupScreen(addChannels: Boolean, visits: Int) {
                 when (id) {
                     APPS -> AppsSection(version + visits, onChanged = { version++ })
                     CLAUDE -> ClaudeSection(version, onChanged = { version++ })
-                    CHANNELS -> ChannelsSection(signedIn = storage.isLoggedIn, lookNow = addChannels)
+                    CHANNELS -> ChannelsSection(signedIn = storage.isLoggedIn, lookNow = first == CHANNELS)
                     ROWS -> RowsSection(version)
                     BARS -> BarsSection()
                     PHONE -> PhoneSection()
@@ -159,7 +169,7 @@ internal fun Header(name: String, line: String) {
 }
 
 /** Every section with how it stands now. The channels come first where their pop-up asked for them. */
-private fun groups(context: Context, s: Storage, channelsFirst: Boolean): List<SectionGroup> {
+private fun groups(context: Context, s: Storage, first: String?): List<SectionGroup> {
     // The night colors, as the screen is black by day too.
     val night = Configuration(context.resources.configuration).apply {
         uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
@@ -255,8 +265,13 @@ private fun groups(context: Context, s: Storage, channelsFirst: Boolean): List<S
             ),
         ),
     ).let { all ->
-        if (channelsFirst) listOf(SectionGroup("Channels", listOf(channels))) + all
+        if (first == CHANNELS) listOf(SectionGroup("Channels", listOf(channels))) + all
         else all.map { if (it.title == "On the widget") it.copy(sections = listOf(channels) + it.sections) else it }
+    }.let { all ->
+        if (first != REMINDERS) all else {
+            val (top, rest) = all.flatMap { it.sections }.partition { it.id == REMINDERS }
+            listOf(SectionGroup("From your calendar", top)) + all.map { it.copy(sections = it.sections.filter { s -> s in rest }) }
+        }
     }
 }
 

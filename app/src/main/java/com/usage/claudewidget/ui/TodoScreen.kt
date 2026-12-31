@@ -83,6 +83,9 @@ internal fun TodoScreen(
     onReminderOpen: (Reminder) -> Unit = {},
     /** Asks for the calendar where it isn't allowed yet; null where there is nothing to ask. */
     onAllowCalendar: (() -> Unit)? = null,
+    /** Why there are none from the calendar, where something is wrong with it. */
+    trouble: String? = null,
+    onTrouble: () -> Unit = {},
 ) {
     var editing by remember { mutableStateOf<Todo?>(null) }
     var gone by remember { mutableStateOf<Gone?>(null) }
@@ -119,9 +122,8 @@ internal fun TodoScreen(
                 IconTap(R.drawable.ic_close, "Close", round = true, onClick = close)
             }
             Column(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState())) {
-                if (onAllowCalendar != null) Row(
-                    Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(BLUE.copy(alpha = 0.2f)).clickable(onClick = onAllowCalendar).padding(16.dp),
-                ) { Text("Allow the calendar once, and your reminders show here", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface) }
+                if (onAllowCalendar != null) Notice("Allow the calendar once, and your reminders show here", BLUE, onAllowCalendar)
+                if (trouble != null) Notice(trouble, colors.primary, onTrouble)
                 if (reminders.isNotEmpty()) {
                     PartLabel("Reminders")
                     reminders.forEach { c ->
@@ -178,6 +180,12 @@ internal fun TodoScreen(
         }
     }
 }
+
+@Composable
+private fun Notice(text: String, color: Color, onTap: () -> Unit) = Text(
+    text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
+    modifier = Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(color.copy(alpha = 0.2f)).clickable(onClick = onTap).padding(16.dp),
+)
 
 @Composable
 private fun PartLabel(text: String) = Text(

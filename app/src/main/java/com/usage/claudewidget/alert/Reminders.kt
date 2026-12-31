@@ -63,7 +63,7 @@ object Reminders {
     const val AGAIN = 10 * MINUTE
     private const val TIMES = 3
     /** How far ahead the list looks. */
-    private const val LIST_DAYS = 60
+    const val LIST_DAYS = 60
     private const val CHANNEL = "reminders"
     /** With the key of the reminder as its tag. */
     const val NOTIFICATION = 3
@@ -114,11 +114,7 @@ object Reminders {
     /** One to show in a list, with when it comes up, or came up without an answer. */
     data class Coming(val reminder: Reminder, val at: Long)
 
-    /** Those of the calendar that are still to be answered, for the pop-up with the to-do list. Not on the main thread. */
-    fun coming(context: Context, now: Long = System.currentTimeMillis()): List<Coming> =
-        if (!source.isReady(context)) emptyList() else coming(source.read(context, now, LIST_DAYS), Storage.get(context).reminderMarks, now)
-
-    /** One that repeats is there once, with its next time. */
+    /** Those that are still to be answered, for the pop-up with the to-do list. One that repeats is there once, with its next time. */
     fun coming(all: List<Reminder>, marks: Map<String, ReminderMark>, now: Long): List<Coming> = all.mapNotNull { r ->
         val mark = marks[r.key]
         when {

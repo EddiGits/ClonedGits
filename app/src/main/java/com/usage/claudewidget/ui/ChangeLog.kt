@@ -9,6 +9,10 @@ private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.22" to listOf(
+        "When a reminder from your calendar is missing, the app says why: the to-do pop-up in a line, and Reminders in the settings with how many events it read from each calendar",
+        "Reminders in a calendar that is hidden in Google Calendar count too",
+    ),
     "1.21" to listOf(
         "Your coming reminders and a to-do list behind one button on the widget. Add, tick, edit and drag what is on the list; one with a time comes up as a reminder",
         "Each new version of your apps comes up once as a pop-up, with Install and Later",
