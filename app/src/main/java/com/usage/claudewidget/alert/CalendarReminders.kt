@@ -2,6 +2,7 @@ package com.usage.claudewidget.alert
 
 import android.Manifest
 import android.accounts.Account
+import android.accounts.AccountManager
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
@@ -9,12 +10,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
 import androidx.core.content.ContextCompat
+import com.usage.claudewidget.data.Storage
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -52,7 +55,7 @@ object CalendarReminders : ReminderSource {
             // Android leaves the calendars that are hidden in the calendar app out of the list above.
             // The events themselves are still there; one that repeats has only its first time here.
             val hidden = runCatching { rows(Events.CONTENT_URI, EVENT_COLUMNS, "${Events.DTSTART} BETWEEN $from AND $to AND $MARKED_ONCE", arrayOf("%$WORD%")) }.getOrDefault(emptyList())
-            CalendarLook.of((shown + hidden).distinctBy { it.id to it.begin })
+            CalendarLook.of((shown + hidden).distinctBy { it.id to it.begin }, now)
         } catch (e: Exception) {
             CalendarLook(error = listOfNotNull(e.javaClass.simpleName, e.message?.take(140)).joinToString(": "))
         }
@@ -116,17 +119,44 @@ object CalendarReminders : ReminderSource {
     fun syncsByItself(): Boolean = runCatching { ContentResolver.getMasterSyncAutomatically() }.getOrDefault(true)
 
     /**
-     * Asks Android to fetch the calendars now instead of when it next would. For all accounts, as
-     * Android drops a request for a single one from an app that may not see that account.
+     * The account that the user picked for the reminders. Android tells an app about an account, and
+     * fetches a single one for it, only after the user has picked it in Android's own list.
      */
-    fun syncNow() {
+    private fun account(context: Context): Account? {
+        val name = Storage.get(context).calendarAccount.ifEmpty { return null }
+        return runCatching { AccountManager.get(context).getAccountsByType(GOOGLE).firstOrNull { it.name == name } }.getOrNull()
+    }
+
+    /** Android's own list of the accounts on this phone; the answer goes to [picked]. */
+    fun pick(): Intent = AccountManager.newChooseAccountIntent(null, null, arrayOf(GOOGLE), null, null, null, null)
+    fun picked(context: Context, answer: Intent?) {
+        answer?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)?.let { Storage.get(context).calendarAccount = it }
+    }
+
+    /** How Android's fetching of the picked account's calendar stands, or null while none is picked. */
+    fun sync(context: Context): AccountSync? = runCatching {
+        val account = account(context) ?: return null
+        val authority = CalendarContract.AUTHORITY
+        AccountSync(
+            account.name, possible = ContentResolver.getIsSyncable(account, authority) > 0, on = ContentResolver.getSyncAutomatically(account, authority),
+            running = ContentResolver.isSyncActive(account, authority), waiting = ContentResolver.isSyncPending(account, authority),
+        )
+    }.getOrNull()
+
+    /**
+     * Asks Android to fetch the calendar now instead of when it next would: only that of the picked
+     * account, or else all of them, which can take turns for a while.
+     */
+    fun syncNow(context: Context) {
         val now = Bundle().apply {
             putBoolean(ContentResolver.SYNC_EXTRAS_MANUAL, true)
-            putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
+            // The first in the queue. From Android 12 on also a job that battery saver holds back less; the two exclude each other.
+            putBoolean(if (Build.VERSION.SDK_INT >= 31) ContentResolver.SYNC_EXTRAS_SCHEDULE_AS_EXPEDITED_JOB else ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
         }
-        val everyAccount: Account? = null
-        runCatching { ContentResolver.requestSync(everyAccount, CalendarContract.AUTHORITY, now) }
+        runCatching { ContentResolver.requestSync(account(context), CalendarContract.AUTHORITY, now) }
     }
+
+    private const val GOOGLE = "com.google"
 }
 
 /** One event of the phone's calendar, or one time of an event that repeats. */
@@ -140,6 +170,9 @@ data class CalendarLook(
     val reminders: List<Reminder> = emptyList(),
     /** How many events there are in each calendar, by its owner. */
     val events: Map<String, Int> = emptyMap(),
+    /** Of today, and with any description at all: they tell an old copy from one without descriptions. */
+    val today: Int = 0,
+    val described: Int = 0,
     /** Marked, but cancelled or from someone else. */
     val leftOut: Int = 0,
     /** Android's words, when it couldn't be read. */
@@ -148,11 +181,16 @@ data class CalendarLook(
     val isEmpty: Boolean get() = error == null && events.isEmpty()
 
     companion object {
-        internal fun of(rows: List<CalendarRow>): CalendarLook {
+        internal fun of(rows: List<CalendarRow>, now: Long, zone: ZoneId = ZoneId.systemDefault()): CalendarLook {
             val reminders = rows.filter { !it.cancelled }
                 .mapNotNull { CalendarReminders.of(it.id, it.begin, it.wholeDay, it.title, it.description, it.organizer, it.owner) }
             val marked = rows.count { it.description?.contains(CalendarReminders.WORD, ignoreCase = true) == true }
-            return CalendarLook(reminders, rows.groupingBy { it.owner.orEmpty().lowercase() }.eachCount(), marked - reminders.size)
+            fun day(at: Long, wholeDay: Boolean) = Instant.ofEpochMilli(at).atZone(if (wholeDay) ZoneOffset.UTC else zone).toLocalDate()
+            return CalendarLook(
+                reminders, rows.groupingBy { it.owner.orEmpty().lowercase() }.eachCount(),
+                today = rows.count { day(it.begin, it.wholeDay) == day(now, false) }, described = rows.count { !it.description.isNullOrBlank() },
+                leftOut = marked - reminders.size,
+            )
         }
     }
 }
@@ -163,7 +201,10 @@ data class PhoneCalendar(val account: String, val owner: String, val syncs: Bool
     val isOwn: Boolean get() = account.equals(owner, ignoreCase = true)
 }
 
-/** Says in words why a reminder may be missing. No event is named, only how many there are. */
+/** How Android's own fetching of one account's calendar stands. */
+data class AccountSync(val account: String, val possible: Boolean, val on: Boolean, val running: Boolean, val waiting: Boolean)
+
+/** Says in words why a reminder may be missing. Of the events only the reminders are named, the others are counted. */
 internal object CalendarWords {
     /** For the pop-up, in one line; null when nothing is wrong. */
     fun trouble(look: CalendarLook): String? = when {
@@ -172,12 +213,17 @@ internal object CalendarWords {
         else -> null
     }
 
-    /** For the settings, a line each. */
-    fun report(look: CalendarLook, calendars: List<PhoneCalendar>?, days: Int, syncsByItself: Boolean, savesBattery: Boolean): List<String> = buildList {
+    /** For the settings, a line each. [time] writes the time of a reminder. */
+    fun report(
+        look: CalendarLook, calendars: List<PhoneCalendar>?, days: Int, syncsByItself: Boolean, savesBattery: Boolean,
+        now: Long, sync: AccountSync?, time: (Long) -> String,
+    ): List<String> = buildList {
         if (look.error != null) add("Android couldn't read the calendar: ${look.error}")
         else {
             val all = look.events.values.sum()
-            add("Read ${count(all, "event")} from two days ago to $days days ahead. ${look.reminders.size} of them marked as a reminder.")
+            add("Read ${count(all, "event")} from two days ago to $days days ahead: ${look.today} today, ${look.described} with a description, ${look.reminders.size} marked as a reminder.")
+            // The latest first, as an old one says how old the phone's copy is.
+            look.reminders.sortedByDescending { it.at }.take(NAMED).forEach { add("Found: ${it.title}, ${time(it.at)}${if (it.at <= now) ", already past" else ""}.") }
             if (look.leftOut > 0) add("${count(look.leftOut, "marked one")} left out: cancelled, or from someone else.")
         }
         when {
@@ -191,11 +237,24 @@ internal object CalendarWords {
             )
         }
         if (!syncsByItself) add("Automatic sync is off on this phone, so new events don't come by themselves.")
-        if (look.error == null && look.reminders.isEmpty()) {
+        if (sync != null) add(
+            when {
+                !sync.possible -> "Android can't fetch the calendar of ${sync.account} on this phone."
+                sync.running -> "Android is fetching the calendar of ${sync.account} right now."
+                sync.waiting -> "Fetching the calendar of ${sync.account} waits its turn in Android."
+                !sync.on -> "Android's sync settings have Calendar switched off for ${sync.account}. Switch it on there, or new events don't come by themselves."
+                else -> "Android's calendar sync is on for ${sync.account}, and nothing is waiting."
+            }
+        )
+        if (look.error == null && look.reminders.none { it.at > now }) {
             if (savesBattery) add("Battery saver is on. The phone may fetch new events later then.")
-            add("Is one in Google Calendar but not here? There, open Settings, General, and switch on \"Share Google Calendar data with other apps\".")
+            add(
+                if (look.isEmpty) "In Google Calendar, open Settings, General, and switch on \"Share Google Calendar data with other apps\"."
+                else "Is one in Google Calendar but not here? Then this phone's own copy of the calendar is behind."
+            )
         }
     }
 
+    private const val NAMED = 5
     private fun count(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
 }

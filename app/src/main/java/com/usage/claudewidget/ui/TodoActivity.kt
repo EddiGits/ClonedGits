@@ -80,7 +80,7 @@ class TodoActivity : ComponentActivity() {
             }
             LaunchedEffect(Unit) {
                 // A reminder set just now may not be on the phone yet.
-                CalendarReminders.syncNow()
+                CalendarReminders.syncNow(applicationContext)
                 while (true) {
                     look()
                     delay(3_000)

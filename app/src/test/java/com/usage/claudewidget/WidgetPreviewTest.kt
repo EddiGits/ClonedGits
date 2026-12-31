@@ -605,7 +605,7 @@ class WidgetPreviewTest {
             BlackTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().glow(Glow.SETTINGS).padding(16.dp)) {
-                        Header("Eddi Station", "Version 1.22")
+                        Header("Eddi Station", "Version 1.23")
                         Sections(groups, open, onToggle = { open = if (it in open) open - it else open + it }) {
                             AppRows(apps, hidden = emptySet(), editing = false, onUpdate = {}, onHide = {})
                         }

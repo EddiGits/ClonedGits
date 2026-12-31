@@ -105,7 +105,7 @@ An event in a calendar on the phone comes up as a pop-up at its start, over any 
 
 Only events of your own calendars count; an invitation from someone else is ignored. The calendar is read, never changed, and nothing of it leaves the phone. Android asks once for the calendar and once for **Display over other apps**, both under **Reminders** in the app. A new event is heard as soon as the phone's calendar sync brings it, which is mostly quick but not promised, so one for the next few minutes can come late.
 
-If one is missing, **Reminders** in the app says how many events it read from each calendar, or what Android answered, without naming any event. Two things keep events from every other app: Google Calendar's own setting **Share Google Calendar data with other apps** (its Settings, General), and sync being off for that calendar.
+If one is missing, **Reminders** in the app says how many events it read from each calendar, or what Android answered, naming only the reminders. Choose their account there once, and **Look now** fetches that calendar first; Android gives an app no say over an account that it wasn't shown. Two things keep events from every other app: Google Calendar's own setting **Share Google Calendar data with other apps** (its Settings, General), and sync being off for that calendar.
 
 The coming ones, up to two months ahead, are also at the top of the pop-up behind the widget's green list button. The circle marks one as done before it comes up; a tap opens the event in the phone's calendar app.
 

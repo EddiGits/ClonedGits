@@ -9,6 +9,10 @@ private const val APP = "%app"
 
 /** Newest first. Add a version here with each release. */
 private val CHANGES = listOf(
+    "1.23" to listOf(
+        "Reminders in the settings name each reminder found in your calendar with its time, and say how the phone's own calendar sync stands",
+        "Choose the account of your reminders once, and Look now fetches that calendar first",
+    ),
     "1.22" to listOf(
         "When a reminder from your calendar is missing, the app says why: the to-do pop-up in a line, and Reminders in the settings with how many events it read from each calendar",
         "Reminders in a calendar that is hidden in Google Calendar count too",

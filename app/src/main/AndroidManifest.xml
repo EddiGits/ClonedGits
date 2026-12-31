@@ -23,8 +23,9 @@
 
     <!-- For the reminders: they are in the phone's calendar, which is only read, or on the to-do list, and come up on time. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
-    <!-- To say so when the phone's automatic sync is off and new events can't come. -->
+    <!-- To say so when the phone's calendar sync is off, or still waiting, and new events can't come. -->
     <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
+    <uses-permission android:name="android.permission.READ_SYNC_STATS" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -39,6 +40,9 @@
         <package android:name="tech.butterfly.app" />
         <!-- For its search, behind the widget's search button. -->
         <package android:name="com.teslacoilsw.launcher" />
+        <!-- What fetches Google's calendars on some phones; Android drops a wish to fetch now from an app that can't see it. -->
+        <package android:name="com.google.android.calendar" />
+        <package android:name="com.google.android.syncadapters.calendar" />
         <!-- Which of the user's apps are on this phone, and in which version. -->
         <intent>
             <action android:name="android.intent.action.MAIN" />

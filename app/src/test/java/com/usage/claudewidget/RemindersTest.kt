@@ -1,5 +1,6 @@
 package com.usage.claudewidget
 
+import com.usage.claudewidget.alert.AccountSync
 import com.usage.claudewidget.alert.CalendarLook
 import com.usage.claudewidget.alert.CalendarReminders
 import com.usage.claudewidget.alert.CalendarRow
@@ -45,35 +46,58 @@ class RemindersTest {
         CalendarRow(id, now, false, "Private title", description, organizer, owner, cancelled)
 
     @Test fun theLookCountsWhatItRead() {
+        val day = 24 * 3_600_000L
         val look = CalendarLook.of(
-            listOf(row(1, "[eddi-reminder]"), row(2, null), row(3, "x"), row(4, "[eddi-reminder]", cancelled = true), row(5, "[EDDI-reminder]", "Work@example.com", "someone@example.com")),
+            listOf(
+                row(1, "[eddi-reminder]"), row(2, null).copy(begin = now + 2 * day), row(3, "x"), row(4, "[eddi-reminder]", cancelled = true),
+                row(5, "[EDDI-reminder]", "Work@example.com", "someone@example.com"),
+            ),
+            now,
         )
         assertEquals(listOf("1 $now"), look.reminders.map { it.key })
         assertEquals(mapOf("me@example.com" to 4, "work@example.com" to 1), look.events)
-        assertEquals(2, look.leftOut)
+        assertEquals(listOf(2, 4, 4), listOf(look.leftOut, look.today, look.described))
         assertNull(CalendarWords.trouble(look))
         assertEquals("an error is no empty calendar", false, CalendarLook(error = "SecurityException").isEmpty)
     }
+
+    private fun report(look: CalendarLook, calendars: List<PhoneCalendar>?, byItself: Boolean = true, saver: Boolean = false, sync: AccountSync? = null, at: Long = now) =
+        CalendarWords.report(look, calendars, 60, byItself, saver, at, sync) { "6 pm" }
 
     @Test fun theReportSaysWhyOneIsMissing() {
         val calendars = listOf(
             PhoneCalendar("me@example.com", "Me@example.com", syncs = true, shown = false), PhoneCalendar("work@example.com", "work@example.com", syncs = false, shown = true),
         )
-        val some = CalendarLook.of(listOf(row(1, "[eddi-reminder]"), row(2, null), row(3, "[eddi-reminder]", cancelled = true)))
+        val some = CalendarLook.of(listOf(row(1, "[eddi-reminder]").copy(title = "Jog"), row(2, null), row(3, "[eddi-reminder]", cancelled = true)), now)
+        val read = "Read 3 events from two days ago to 60 days ahead: 3 today, 2 with a description, 1 marked as a reminder."
+        val left = "1 marked one left out: cancelled, or from someone else."
+        val own = "Your calendars: Me@example.com (3, hidden), work@example.com (sync is off)."
+        assertEquals(listOf(read, "Found: Jog, 6 pm.", left, own), report(some, calendars, saver = true, at = now - 1))
+        // Only a past one is no answer to why the next one is missing.
         assertEquals(
             listOf(
-                "Read 3 events from two days ago to 60 days ahead. 1 of them marked as a reminder.", "1 marked one left out: cancelled, or from someone else.",
-                "Your calendars: Me@example.com (3, hidden), work@example.com (sync is off).",
+                read, "Found: Jog, 6 pm, already past.", left, own, "Battery saver is on. The phone may fetch new events later then.",
+                "Is one in Google Calendar but not here? Then this phone's own copy of the calendar is behind.",
             ),
-            CalendarWords.report(some, calendars, 60, syncsByItself = true, savesBattery = true),
+            report(some, calendars, saver = true),
         )
-        val none = CalendarWords.report(CalendarLook(), emptyList(), 60, syncsByItself = false, savesBattery = true).joinToString("\n")
+        val none = report(CalendarLook(), emptyList(), byItself = false, saver = true).joinToString("\n")
         listOf("Read 0 events", "No calendar is synced", "Automatic sync is off", "Battery saver is on", "Share Google Calendar data with other apps").forEach { assertTrue(it, it in none) }
-        val failed = CalendarWords.report(CalendarLook(error = "SecurityException: no"), null, 60, syncsByItself = true, savesBattery = false)
+        val failed = report(CalendarLook(error = "SecurityException: no"), null)
         assertEquals(listOf("Android couldn't read the calendar: SecurityException: no", "The list of calendars couldn't be read."), failed)
-        assertTrue("no title is told", "Private" !in (failed + none + CalendarWords.report(some, calendars, 60, true, true)).joinToString())
+        assertTrue("another event's title isn't told", "Private" !in (failed + none + report(some, calendars)).joinToString())
         assertTrue(CalendarWords.trouble(CalendarLook())!!.startsWith("No event"))
         assertTrue(CalendarWords.trouble(CalendarLook(error = "x"))!!.startsWith("Your calendar couldn't be read"))
+    }
+
+    @Test fun theReportSaysHowTheSyncStands() {
+        fun words(possible: Boolean = true, on: Boolean = true, running: Boolean = false, waiting: Boolean = false) =
+            report(CalendarLook(), emptyList(), sync = AccountSync("me@example.com", possible, on, running, waiting)).single { "me@example.com" in it }
+        assertTrue("can't fetch" in words(possible = false))
+        assertTrue("right now" in words(running = true, waiting = true))
+        assertTrue("waits its turn" in words(on = false, waiting = true))
+        assertTrue("switched off" in words(on = false))
+        assertTrue("nothing is waiting" in words())
     }
 
     private fun r(key: String, at: Long) = Reminder(key, key, null, at)

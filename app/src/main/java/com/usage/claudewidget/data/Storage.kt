@@ -181,6 +181,11 @@ class Storage private constructor(
         get() = snapshot.getBoolean("reminders", true)
         set(v) = snapshot.edit().putBoolean("reminders", v).apply()
 
+    /** The Google account that holds them, once the user has picked it for this app; empty until then. */
+    var calendarAccount: String
+        get() = snapshot.getString("calendar_account", null).orEmpty()
+        set(v) = snapshot.edit().putString("calendar_account", v).apply()
+
     /** When they were switched on; none from before comes up. */
     var remindersSince: Long
         get() = snapshot.getLong("reminders_since", 0L)

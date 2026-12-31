@@ -8,6 +8,7 @@ import android.database.MatrixCursor
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.usage.claudewidget.alert.CalendarReminders
+import com.usage.claudewidget.data.Storage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -60,6 +61,14 @@ class CalendarReadTest {
         assertTrue("${look.error}", look.error!!.startsWith("SecurityException"))
         assertEquals(emptyList<Any>(), CalendarReminders.read(context, now, 7))
         assertEquals(null, CalendarReminders.calendars(context))
+    }
+
+    /** Android tells an app of an account only once the user picked it, so a name alone is no answer. */
+    @Test fun anAccountThatAndroidHidesIsNotPicked() {
+        assertEquals(null, CalendarReminders.sync(context))
+        Storage.get(context).calendarAccount = "me@example.com"
+        assertEquals(null, CalendarReminders.sync(context))
+        CalendarReminders.syncNow(context)
     }
 
     @Test fun listsTheOwnCalendars() {

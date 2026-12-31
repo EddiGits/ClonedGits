@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
+import android.provider.CalendarContract
 import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -88,17 +89,39 @@ fun ReminderSection(visits: Int) {
     if (on) PopUpQuestion(visits)
     if (status.isNotEmpty()) Quiet(status)
     val google = remember { context.packageManager.getLaunchIntentForPackage(GOOGLE_CALENDAR) }
-    if (on && mayRead && google != null) OutlinedButton(onClick = { runCatching { context.startActivity(google) } }) { Text("Open Google Calendar") }
-    if (on) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(onClick = { context.startActivity(ReminderActivity.intent(context, listOf(ReminderActivity.sample()))) }) { Text("Try it") }
-        if (mayRead) OutlinedButton(onClick = {
-            scope.launch {
-                status = "Fetching the calendar…"
-                CalendarReminders.syncNow()
-                delay(5_000)
-                changed()
+    val hasAccount = remember(visits, looks) { CalendarReminders.sync(context) != null }
+    fun lookNow() {
+        scope.launch {
+            withContext(Dispatchers.IO) { CalendarReminders.syncNow(context) }
+            // Android takes its own time, longer with many accounts.
+            for (i in 1..12) {
+                delay(3_000)
+                val (words, sync) = withContext(Dispatchers.IO) { describe(context) to CalendarReminders.sync(context) }
+                status = words
+                if (i >= 3 && sync?.running != true && sync?.waiting != true) break
             }
-        }) { Text("Look now") }
+            changed()
+        }
+        status = "Fetching the calendar…"
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { answer ->
+        CalendarReminders.picked(context, answer.data)
+        looks++
+        if (CalendarReminders.sync(context) != null) lookNow()
+    }
+    if (on && mayRead && !hasAccount) {
+        Text("Choose the account of your reminders once. The phone then fetches that calendar first.", style = MaterialTheme.typography.bodyMedium)
+        Button(onClick = { runCatching { pick.launch(CalendarReminders.pick()) } }) { Text("Choose the account") }
+    }
+    if (on) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (mayRead) OutlinedButton(onClick = ::lookNow) { Text("Look now") }
+        OutlinedButton(onClick = { context.startActivity(ReminderActivity.intent(context, listOf(ReminderActivity.sample()))) }) { Text("Try it") }
+    }
+    if (on && mayRead) {
+        OutlinedButton(onClick = {
+            runCatching { context.startActivity(Intent(Settings.ACTION_SYNC_SETTINGS).putExtra(Settings.EXTRA_AUTHORITIES, arrayOf(CalendarContract.AUTHORITY))) }
+        }) { Text("Android's sync settings") }
+        if (google != null) OutlinedButton(onClick = { runCatching { context.startActivity(google) } }) { Text("Open Google Calendar") }
     }
 }
 
@@ -106,12 +129,11 @@ private fun describe(context: Context): String {
     val now = System.currentTimeMillis()
     val look = CalendarReminders.look(context, now, Reminders.LIST_DAYS)
     val coming = look.reminders.filter { it.at > now }.sortedBy { it.at }
-    val next = coming.firstOrNull()?.let {
-        val time = DateUtils.formatDateTime(context, it.at, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY)
-        "Next: ${it.title}, $time." + if (coming.size > 1) " ${coming.size - 1} more after it." else ""
-    } ?: "No reminder from your calendar."
+    fun time(at: Long) = DateUtils.formatDateTime(context, at, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY)
+    val next = coming.firstOrNull()?.let { "Next: ${it.title}, ${time(it.at)}." + if (coming.size > 1) " ${coming.size - 1} more after it." else "" }
+        ?: "No coming reminder from your calendar."
     val savesBattery = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
-    val report = CalendarWords.report(look, CalendarReminders.calendars(context), Reminders.LIST_DAYS, CalendarReminders.syncsByItself(), savesBattery)
+    val report = CalendarWords.report(look, CalendarReminders.calendars(context), Reminders.LIST_DAYS, CalendarReminders.syncsByItself(), savesBattery, now, CalendarReminders.sync(context), ::time)
     return (listOf(next) + report).joinToString("\n")
 }
 
